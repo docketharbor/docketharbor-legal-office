@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://docketharbor.github.io/docketharbor-legal-office/sitemap.xml
