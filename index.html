@@ -7,6 +7,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -98,7 +99,11 @@
         </button>
         <button data-nav="security" onclick="navigate('security')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors text-slate-300 hover:bg-slate-800 hover:text-white">
           <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
-          <span>Security & Backup</span>
+          <span>Security & Auth</span>
+        </button>
+        <button data-nav="guide" onclick="navigate('guide')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors text-slate-300 hover:bg-slate-800 hover:text-white">
+          <i data-lucide="book-open" class="w-4 h-4 shrink-0"></i>
+          <span>How to Use</span>
         </button>
       </nav>
 
@@ -157,10 +162,13 @@
               </button>
             </div>
 
-            <!-- Active User Quick Pill -->
+            <!-- Active User Quick Pill + Lock Session -->
             <button onclick="openSwitchUserModal()" id="headerUserBtn" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors" title="Switch Firm Login">
               <i data-lucide="user-check" class="w-3.5 h-3.5 text-indigo-600"></i>
               <span id="headerUserLabel">M. Holloway</span>
+            </button>
+            <button onclick="signOutAndLockSession()" class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 text-slate-500 transition-colors" title="Sign Out & Lock Session">
+              <i data-lucide="log-out" class="w-4 h-4"></i>
             </button>
           </div>
         </div>
@@ -184,6 +192,20 @@
       </div>
       <div id="modalBody" class="p-5 overflow-y-auto scrollbar-thin flex-1"></div>
       <div id="modalFooter" class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2 shrink-0"></div>
+    </div>
+  </div>
+
+  <!-- Full-Screen Sign-Out / Session Lock Gate -->
+  <div id="sessionLockOverlay" class="no-print fixed inset-0 bg-slate-900/95 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-6 space-y-4 text-center">
+      <div class="w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center mx-auto">
+        <i data-lucide="scale" class="w-6 h-6"></i>
+      </div>
+      <div>
+        <h2 class="text-lg font-bold text-slate-900">DocketHarbor Session Locked</h2>
+        <p class="text-xs text-slate-500 mt-1">All encrypted client folders have been sealed. Sign in to resume work.</p>
+      </div>
+      <button onclick="unlockSessionAndPromptSignIn()" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Sign In to Law Office</button>
     </div>
   </div>
 
@@ -508,6 +530,37 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
       throw new Error('Unsupported encryption format');
     }
 
+    async function hashPasswordPBKDF2(password, saltB64 = null) {
+      if (window.crypto && window.crypto.subtle) {
+        const salt = saltB64 ? new Uint8Array(base64ToBuf(saltB64)) : crypto.getRandomValues(new Uint8Array(16));
+        const enc = new TextEncoder();
+        const keyMaterial = await crypto.subtle.importKey('raw', enc.encode(password), { name: 'PBKDF2' }, false, ['deriveBits']);
+        const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' }, keyMaterial, 256);
+        return { salt: bufToBase64(salt), hash: bufToBase64(bits) };
+      }
+      return { salt: 'fallback', hash: btoa(unescape(encodeURIComponent(password))) };
+    }
+
+    async function verifyUserPassword(user, candidatePassword) {
+      if (user.passwordHash && user.passwordSalt) {
+        const check = await hashPasswordPBKDF2(candidatePassword, user.passwordSalt);
+        return check.hash === user.passwordHash;
+      }
+      return String(user.password || '') === String(candidatePassword);
+    }
+
+    function getSupabaseClient() {
+      if (!state || !state.authConfig || state.authConfig.mode !== 'supabase') return null;
+      const url = (state.authConfig.supabaseUrl || '').trim();
+      const key = (state.authConfig.supabaseAnonKey || '').trim();
+      if (!url || !key || !window.supabase || !window.supabase.createClient) return null;
+      try {
+        return window.supabase.createClient(url, key);
+      } catch (e) {
+        return null;
+      }
+    }
+
     // =========================================================================
     // INITIAL SEED DATA & STATE MANAGEMENT
     // =========================================================================
@@ -515,6 +568,11 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
       return {
         firmName: 'DocketHarbor Law Partners LLP',
         currentUserId: 'usr_holloway',
+        authConfig: {
+          mode: 'local', // 'local' | 'supabase'
+          supabaseUrl: '',
+          supabaseAnonKey: ''
+        },
         users: [
           {
             id: 'usr_holloway',
@@ -1394,9 +1452,13 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
         subEl.textContent = 'Manage Attorney, Paralegal, and Clerical logins with role-based permissions';
         main.innerHTML = renderTeamView();
       } else if (ui.currentView === 'security') {
-        titleEl.textContent = 'Vault Security & Local Backup';
-        subEl.textContent = 'Client-side AES-256-GCM encryption, folder isolation & user-stamped audit trail';
+        titleEl.textContent = 'Vault Security, Live Auth & Backup';
+        subEl.textContent = 'Client-side AES-256-GCM encryption, production OAuth setup & user-stamped audit trail';
         main.innerHTML = renderSecurityView();
+      } else if (ui.currentView === 'guide') {
+        titleEl.textContent = 'How to Use DocketHarbor';
+        subEl.textContent = 'Step-by-step instructions for Attorneys, Paralegals, Billing Staff & Public Hosting';
+        main.innerHTML = renderGuideView();
       }
 
       if (window.lucide) lucide.createIcons();
@@ -2675,6 +2737,43 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
             </div>
           </div>
 
+          <!-- Live Secure Sign-In Configuration (for Public GitHub Hosting) -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <i data-lucide="key-round" class="w-4 h-4 text-indigo-600"></i>
+                  Public Website Secure Sign-In (Supabase Auth — Google, GitHub & Email/Password)
+                </h2>
+                <p class="text-xs text-slate-500 mt-0.5">When hosting publicly on GitHub Pages, connect a free Supabase project for real OAuth 2.0 & encrypted password authentication.</p>
+              </div>
+              ${state.authConfig && state.authConfig.mode === 'supabase' && state.authConfig.supabaseUrl
+                ? '<span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">Live OAuth Enabled</span>'
+                : '<span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700">Local PBKDF2 Mode</span>'
+              }
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Supabase Project URL</label>
+                <input id="cfgSupaUrl" type="url" value="${esc((state.authConfig && state.authConfig.supabaseUrl) || '')}" placeholder="https://your-project-id.supabase.co" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Supabase Publishable / Anon Key</label>
+                <input id="cfgSupaKey" type="password" value="${esc((state.authConfig && state.authConfig.supabaseAnonKey) || '')}" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <button onclick="navigate('guide')" class="text-xs font-semibold text-indigo-600 hover:underline">Read step-by-step OAuth setup guide →</button>
+              <div class="flex items-center gap-2">
+                ${state.authConfig && state.authConfig.mode === 'supabase'
+                  ? '<button onclick="disableLiveAuthConfig()" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700">Switch Back to Local Mode</button>'
+                  : ''
+                }
+                <button onclick="saveLiveAuthConfig()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Save & Enable Live Auth</button>
+              </div>
+            </div>
+          </div>
+
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
             <h2 class="text-sm font-bold text-slate-900 mb-3">Security & Staff Activity Audit Log</h2>
             <div class="overflow-x-auto">
@@ -2701,6 +2800,113 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
                 </tbody>
               </table>
             </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // VIEW 9: HOW TO USE / INSTRUCTIONS PAGE
+    // =========================================================================
+    function renderGuideView() {
+      const isLiveAuth = state.authConfig && state.authConfig.mode === 'supabase' && state.authConfig.supabaseUrl;
+      return `
+        <div class="space-y-6">
+          <!-- Hero Intro -->
+          <div class="bg-gradient-to-br from-slate-900 to-indigo-950 text-white rounded-2xl p-6 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div class="max-w-2xl space-y-2">
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200">
+                  <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
+                  Law Office User Manual & Security Guide
+                </span>
+                <h2 class="text-xl font-bold tracking-tight">Welcome to DocketHarbor</h2>
+                <p class="text-xs text-slate-300 leading-relaxed">
+                  Everything your firm needs in one free workspace: isolated client folders with AES-256-GCM encryption, searchable legal documentation, paralegal clerical checklists, 0.1-hr timekeeping, IOLTA trust tracking, and multi-user staff logins.
+                </p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="openNewClientModal()" class="px-3.5 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-semibold">Create First Client Folder</button>
+                <button onclick="openSwitchUserModal()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold">Test Staff Sign-In</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Start Steps -->
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-2">
+              <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center">1</div>
+              <h3 class="text-sm font-bold text-slate-900">Create a Client Folder</h3>
+              <p class="text-xs text-slate-600 leading-relaxed">Go to <strong>Client Folders → New Client Folder</strong>. Enter the client name, matter #, hourly rate, initial IOLTA retainer, and an optional <strong>AES-256 passphrase</strong> to lock the folder.</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-2">
+              <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 font-bold text-xs flex items-center justify-center">2</div>
+              <h3 class="text-sm font-bold text-slate-900">Store & Draft Legal Docs</h3>
+              <p class="text-xs text-slate-600 leading-relaxed">Open any folder's <strong>Legal Docs & Case Files</strong> tab to upload PDFs/files or click <strong>Draft Legal Document</strong> to generate pleadings, motions, discovery, or intake forms from templates.</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-2">
+              <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 font-bold text-xs flex items-center justify-center">3</div>
+              <h3 class="text-sm font-bold text-slate-900">Track Time & Bill WIP</h3>
+              <p class="text-xs text-slate-600 leading-relaxed">Use the live stopwatch in the top bar (auto-rounds to 0.1-hr increments) or log manual UTBMS entries. Click <strong>Bill Unbilled WIP</strong> to generate printable invoices and apply IOLTA trust payments.</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-2">
+              <div class="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 font-bold text-xs flex items-center justify-center">4</div>
+              <h3 class="text-sm font-bold text-slate-900">Assign Roles & Back Up</h3>
+              <p class="text-xs text-slate-600 leading-relaxed">Add Attorney, Paralegal, and Billing logins under <strong>Team & Logins</strong>. Download encrypted <strong>.json</strong> backups regularly in <strong>Security & Auth</strong>.</p>
+            </div>
+          </div>
+
+          <!-- Detailed Workflow Sections -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <!-- Roles & Permissions -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="users" class="w-4 h-4 text-indigo-600"></i>
+                Staff Roles & Paralegal Clerical Workflow
+              </h3>
+              <ul class="space-y-2.5 text-xs text-slate-600">
+                <li><strong class="text-slate-900">Managing Partner:</strong> Full access to client vaults, legal documentation, IOLTA trust deposits/drawdowns, encryption removal, and creating/disabling firm logins.</li>
+                <li><strong class="text-slate-900">Attorney:</strong> Can draft, approve (<em>Attorney Approved / Filed</em>), and manage legal docs, log attorney rates, generate invoices, and apply IOLTA trust funds.</li>
+                <li><strong class="text-slate-900">Paralegal:</strong> Built for clerical & case prep—drafts/uploads legal docs (marks <em>Paralegal Review</em>), manages the <strong>Paralegal & Clerical</strong> task checklist, logs paralegal time (<code>A110</code> at paralegal rate), and drafts bills. Restricted from IOLTA trust transfers and firm user admin.</li>
+                <li><strong class="text-slate-900">Billing & Clerical:</strong> Manages retainer/billing files, intake checklists, and invoice preparation.</li>
+              </ul>
+            </div>
+
+            <!-- Encryption & File Isolation -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="folder-lock" class="w-4 h-4 text-emerald-600"></i>
+                Keeping Client Files Isolated & Encrypted
+              </h3>
+              <ul class="space-y-2.5 text-xs text-slate-600">
+                <li><strong class="text-slate-900">Strict Billing vs. Case Separation:</strong> Non-billing client files (pleadings, exhibits, discovery, contracts) live in <strong>Legal Docs & Case Files</strong> and are searchable firm-wide under <strong>Case & Legal Docs</strong>. Retainers and fee receipts stay in the <strong>Billing & Invoices</strong> tab.</li>
+                <li><strong class="text-slate-900">AES-256-GCM Per-Folder Lock:</strong> Enable a passphrase on any client folder (open <strong>Mercer BioLabs Inc.</strong> with demo passphrase <code>docketharbor</code> to test). Locked folders are encrypted in browser storage and hidden from global search until unlocked.</li>
+                <li><strong class="text-slate-900">Lock Session Button:</strong> Click the <strong>Sign Out / Lock</strong> icon in the top-right bar whenever stepping away from a shared desk—all encrypted folders seal automatically.</li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- Public Hosting & Real Secure Sign-In Setup -->
+          <div class="bg-white rounded-2xl border border-indigo-200 p-6 shadow-xs space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <i data-lucide="shield-check" class="w-4 h-4 text-indigo-600"></i>
+                  Enabling Real Secure Sign-In (Google, GitHub & Email/Password) When Public
+                </h3>
+                <p class="text-xs text-slate-500 mt-0.5">Current Auth Mode: <strong>${isLiveAuth ? 'Live Supabase OAuth Connected' : 'Local PBKDF2 Demo Mode'}</strong></p>
+              </div>
+              <button onclick="navigate('security')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Open Auth Settings</button>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              Because GitHub Pages hosts static files without a backend server, DocketHarbor uses local PBKDF2 password hashing by default. Before using this publicly with real staff logins, connect a <strong>free Supabase Auth project</strong> (no code changes needed—takes ~5 minutes):
+            </p>
+            <ol class="list-decimal list-inside space-y-2 text-xs text-slate-700">
+              <li>Create a free account at <strong>supabase.com</strong> and start a new project.</li>
+              <li>In Supabase, go to <strong>Authentication → Providers</strong> and enable <strong>Email</strong>, <strong>Google</strong>, and <strong>GitHub</strong> (following Supabase's OAuth client ID steps for Google Cloud Console and GitHub Developer Settings).</li>
+              <li>Under <strong>Authentication → URL Configuration</strong>, add your live GitHub Pages URL (e.g., <code>https://pdoggjoe.github.io/docketharbor-legal-office/</code>) as the Site URL and Redirect URL.</li>
+              <li>Copy your <strong>Project URL</strong> and <strong>Anon / Publishable Key</strong> from <strong>Project Settings → API</strong>, then paste them into <strong>Security & Auth → Public Website Secure Sign-In</strong> in this app and click <strong>Save & Enable Live Auth</strong>.</li>
+            </ol>
           </div>
         </div>
       `;
@@ -2814,19 +3020,117 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
       if (errEl) errEl.classList.add('hidden');
     }
 
-    function submitEmailPasswordSignIn() {
+    async function submitEmailPasswordSignIn() {
       const email = (document.getElementById('loginEmailInput').value || '').trim().toLowerCase();
       const pw = document.getElementById('loginPasswordInput').value || '';
       const errEl = document.getElementById('loginErrorMsg');
-      const u = state.users.find(x => x.active && x.email.toLowerCase() === email && String(x.password) === String(pw));
-      if (!u) {
+
+      // If Live Supabase Auth is configured, authenticate against Supabase first
+      const supa = getSupabaseClient();
+      if (supa) {
+        try {
+          const { data, error } = await supa.auth.signInWithPassword({ email, password: pw });
+          if (error) {
+            if (errEl) {
+              errEl.textContent = error.message || 'Live sign-in failed.';
+              errEl.classList.remove('hidden');
+            }
+            return;
+          }
+          let matched = state.users.find(x => x.active && x.email.toLowerCase() === email);
+          if (!matched) {
+            const displayName = (data.user && data.user.user_metadata && data.user.user_metadata.full_name) || email.split('@')[0];
+            matched = {
+              id: 'usr_supa_' + Date.now(),
+              name: displayName,
+              initials: displayName.slice(0, 2).toUpperCase(),
+              email,
+              passwordHash: '',
+              passwordSalt: '',
+              googleEmail: '',
+              githubHandle: '',
+              lastAuthMethod: 'Live Email & Password',
+              role: 'Attorney',
+              hourlyRate: 375,
+              active: true
+            };
+            state.users.push(matched);
+          }
+          completeSignIn(matched, 'Live Email & Password');
+          return;
+        } catch (e) {
+          showToast('Could not reach Supabase Auth; check your Project URL.', 'error');
+          return;
+        }
+      }
+
+      const candidate = state.users.find(x => x.active && x.email.toLowerCase() === email);
+      if (!candidate || !(await verifyUserPassword(candidate, pw))) {
         if (errEl) errEl.classList.remove('hidden');
         return;
       }
-      completeSignIn(u, 'Email & Password');
+      completeSignIn(candidate, 'Email & Password (PBKDF2)');
     }
 
-    function openOAuthProviderPicker(provider) {
+    async function signOutAndLockSession() {
+      await lockAllEncryptedFolders();
+      const supa = getSupabaseClient();
+      if (supa) {
+        try { await supa.auth.signOut(); } catch (e) {}
+      }
+      const lockEl = document.getElementById('sessionLockOverlay');
+      if (lockEl) {
+        lockEl.classList.remove('hidden');
+        lockEl.classList.add('flex');
+        if (window.lucide) lucide.createIcons({ nodes: [lockEl] });
+      }
+    }
+
+    function unlockSessionAndPromptSignIn() {
+      const lockEl = document.getElementById('sessionLockOverlay');
+      if (lockEl) {
+        lockEl.classList.add('hidden');
+        lockEl.classList.remove('flex');
+      }
+      openSwitchUserModal();
+    }
+
+    function saveLiveAuthConfig() {
+      const url = (document.getElementById('cfgSupaUrl').value || '').trim();
+      const key = (document.getElementById('cfgSupaKey').value || '').trim();
+      if (!url || !url.startsWith('https://') || !key) {
+        showToast('Enter a valid https:// Supabase Project URL and Anon Key.', 'error');
+        return;
+      }
+      state.authConfig = { mode: 'supabase', supabaseUrl: url, supabaseAnonKey: key };
+      addAudit('Live Auth Enabled', 'Supabase OAuth', 'Connected Google, GitHub & Email/Password live authentication.');
+      saveState();
+      showToast('Live Supabase Auth enabled for Google, GitHub & Email/Password.');
+      render();
+    }
+
+    function disableLiveAuthConfig() {
+      state.authConfig = { mode: 'local', supabaseUrl: '', supabaseAnonKey: '' };
+      addAudit('Live Auth Disabled', 'Local PBKDF2 Mode', 'Switched back to local browser authentication.');
+      saveState();
+      showToast('Switched back to Local PBKDF2 authentication mode.', 'info');
+      render();
+    }
+
+    async function openOAuthProviderPicker(provider) {
+      const supa = getSupabaseClient();
+      if (supa) {
+        try {
+          const { error } = await supa.auth.signInWithOAuth({
+            provider,
+            options: { redirectTo: window.location.href }
+          });
+          if (error) showToast(error.message || 'OAuth redirect failed.', 'error');
+          return;
+        } catch (e) {
+          showToast('Live OAuth failed; falling back to local selector.', 'warn');
+        }
+      }
       const isGoogle = provider === 'google';
       const label = isGoogle ? 'Google' : 'GitHub';
       const linkedUsers = state.users.filter(u => u.active && (isGoogle ? u.googleEmail : u.githubHandle));
@@ -2992,7 +3296,7 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
       else rateEl.value = 425;
     }
 
-    function submitAddUser() {
+    async function submitAddUser() {
       const name = document.getElementById('nuName').value.trim();
       const role = document.getElementById('nuRole').value;
       const email = document.getElementById('nuEmail').value.trim();
@@ -3006,15 +3310,17 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
       }
       const parts = name.replace(/[^a-zA-Z ]/g, '').trim().split(/\s+/);
       const initials = ((parts[0] ? parts[0][0] : 'U') + (parts[1] ? parts[1][0] : '')).toUpperCase();
+      const hashed = await hashPasswordPBKDF2(password);
       state.users.push({
         id: 'usr_' + Date.now(),
         name,
         initials,
         email,
-        password,
+        passwordHash: hashed.hash,
+        passwordSalt: hashed.salt,
         googleEmail: googleEmail || email,
         githubHandle,
-        lastAuthMethod: 'Email & Password',
+        lastAuthMethod: 'Email & Password (PBKDF2)',
         role,
         hourlyRate,
         active: true
@@ -4161,6 +4467,7 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
       const loaded = loadState();
       if (loaded) {
         state = loaded;
+        if (!state.authConfig) state.authConfig = { mode: 'local', supabaseUrl: '', supabaseAnonKey: '' };
       } else {
         state = createInitialState();
         const mercer = state.clients.find(c => c.id === 'cli_mercer');
