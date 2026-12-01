@@ -44,7 +44,7 @@
           </div>
           <div>
             <div class="font-bold text-base tracking-tight text-white leading-tight">DocketHarbor</div>
-            <div class="text-[11px] text-slate-400 font-medium">All-in-One Law Office</div>
+            <div id="sidebarFirmName" class="text-[11px] text-slate-400 font-medium truncate max-w-[140px]">All-in-One Law Office</div>
           </div>
         </div>
         <button class="lg:hidden text-slate-400 hover:text-white p-1" onclick="toggleMobileSidebar(false)" aria-label="Close navigation">
@@ -220,6 +220,9 @@
     // CONSTANTS, ROLES, LEGAL TEMPLATES & CRYPTO ENGINE
     // =========================================================================
     const STORAGE_KEY = 'docketharbor_firm_state_v1';
+    const FIRMS_INDEX_KEY = 'docketharbor_firms_index_v1';
+    const ACTIVE_FIRM_KEY = 'docketharbor_active_firm_id_v1';
+    let activeFirmId = 'firm_demo_default';
 
     const ROLE_CONFIG = {
       'Managing Partner': {
@@ -566,7 +569,8 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
     // =========================================================================
     function createInitialState() {
       return {
-        firmName: 'DocketHarbor Law Partners LLP',
+        firmId: 'firm_demo_default',
+        firmName: 'DocketHarbor Demo Law LLP',
         currentUserId: 'usr_holloway',
         authConfig: {
           mode: 'local', // 'local' | 'supabase'
@@ -1088,12 +1092,38 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
       return cfg.permissions.includes(permission);
     }
 
-    function loadState() {
+    function getFirmStorageKey(firmId) {
+      return firmId === 'firm_demo_default' ? STORAGE_KEY : ('docketharbor_workspace_' + firmId);
+    }
+
+    function loadFirmsIndex() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(FIRMS_INDEX_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.clients) && Array.isArray(parsed.users)) return parsed;
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {}
+      return [{ id: 'firm_demo_default', name: 'DocketHarbor Demo Law LLP', createdAt: '2026-11-01' }];
+    }
+
+    function saveFirmsIndex(list) {
+      try {
+        localStorage.setItem(FIRMS_INDEX_KEY, JSON.stringify(list));
+      } catch (e) {}
+    }
+
+    function loadState(firmIdOverride = null) {
+      try {
+        const fid = firmIdOverride || localStorage.getItem(ACTIVE_FIRM_KEY) || activeFirmId;
+        activeFirmId = fid;
+        const raw = localStorage.getItem(getFirmStorageKey(fid));
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.clients) && Array.isArray(parsed.users)) {
+            if (!parsed.firmId) parsed.firmId = fid;
+            return parsed;
+          }
         }
       } catch (e) {
         // Ignore storage restrictions
@@ -1103,6 +1133,8 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
 
     function saveState() {
       try {
+        const fid = state.firmId || activeFirmId || 'firm_demo_default';
+        activeFirmId = fid;
         const toSave = JSON.parse(JSON.stringify(state));
         toSave.clients.forEach(c => {
           if (c.security && c.security.encrypted) {
@@ -1111,7 +1143,13 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
             c.billingDocuments = [];
           }
         });
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+        localStorage.setItem(getFirmStorageKey(fid), JSON.stringify(toSave));
+        localStorage.setItem(ACTIVE_FIRM_KEY, fid);
+        const idx = loadFirmsIndex();
+        const existing = idx.find(f => f.id === fid);
+        if (existing) existing.name = state.firmName || existing.name;
+        else idx.unshift({ id: fid, name: state.firmName || 'Law Firm Workspace', createdAt: todayISO() });
+        saveFirmsIndex(idx);
       } catch (e) {
         // Ignore storage quota or iframe restrictions
       }
@@ -1362,6 +1400,8 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
 
     function updateSidebarBadges() {
       const user = getCurrentUser();
+      const firmEl = document.getElementById('sidebarFirmName');
+      if (firmEl) firmEl.textContent = state.firmName || 'All-in-One Law Office';
       const avEl = document.getElementById('sidebarUserAvatar');
       const nameEl = document.getElementById('sidebarUserName');
       const roleEl = document.getElementById('sidebarUserRole');
@@ -1496,6 +1536,10 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
             </div>
             <div class="flex items-center gap-2">
               <span class="text-xs text-slate-500 hidden sm:inline">${openClerical} open clerical task${openClerical === 1 ? '' : 's'}</span>
+              <button onclick="openRegisterFirmModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
+                <i data-lucide="building-2" class="w-3.5 h-3.5"></i>
+                Create Your Firm
+              </button>
               <button onclick="openSwitchUserModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700">
                 <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i>
                 Switch Login
@@ -2931,16 +2975,36 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
       overlay.classList.remove('flex');
     }
 
-    // --- Modal: Firm Sign-In (Google, GitHub, Email & Password) ---
-    function openSwitchUserModal(preselectUserId = null) {
+    // --- Modal: Firm Sign-In & Register New Law Firm (Multi-Firm Free Accounts) ---
+    function openSwitchUserModal(preselectUserId = null, mode = 'signin') {
+      if (mode === 'register') {
+        openRegisterFirmModal();
+        return;
+      }
       const activeUsers = state.users.filter(u => u.active);
       const targetUser = activeUsers.find(u => u.id === preselectUserId) || null;
       const preEmail = targetUser ? targetUser.email : '';
+      const firms = loadFirmsIndex();
 
       openModal(
-        'Sign In to DocketHarbor Law Office',
+        'Sign In or Register Your Law Firm (Free)',
         `
           <div class="space-y-4 text-xs">
+            <!-- Mode Tabs: Sign In vs Create New Law Firm -->
+            <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100">
+              <button type="button" onclick="openSwitchUserModal(null, 'signin')" class="py-1.5 px-3 rounded-lg bg-white text-slate-900 font-semibold shadow-2xs">Sign In to Firm</button>
+              <button type="button" onclick="openRegisterFirmModal()" class="py-1.5 px-3 rounded-lg text-slate-600 hover:text-slate-900 font-semibold">Create New Firm (Free)</button>
+            </div>
+
+            ${firms.length > 1 ? `
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Active Law Firm Workspace</label>
+                <select id="switchFirmSelect" onchange="switchFirmWorkspace(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold text-slate-800">
+                  ${firms.map(f => `<option value="${esc(f.id)}" ${f.id === (state.firmId || activeFirmId) ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}
+                </select>
+              </div>
+            ` : ''}
+
             <!-- Brand-Safe SSO Provider Buttons (Generic icons until live OAuth SDK is connected) -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button type="button" onclick="openOAuthProviderPicker('google')" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-semibold shadow-2xs transition-colors">
@@ -3226,6 +3290,170 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
       closeModal();
       showToast(`Signed in via ${methodLabel} as ${user.name} (${user.role})`, 'info');
       render();
+    }
+
+    function openRegisterFirmModal() {
+      openModal(
+        'Create Your Free Law Firm Account',
+        `
+          <div class="space-y-3.5 text-xs">
+            <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100">
+              <button type="button" onclick="openSwitchUserModal(null, 'signin')" class="py-1.5 px-3 rounded-lg text-slate-600 hover:text-slate-900 font-semibold">Sign In to Firm</button>
+              <button type="button" onclick="openRegisterFirmModal()" class="py-1.5 px-3 rounded-lg bg-white text-slate-900 font-semibold shadow-2xs">Create New Firm (Free)</button>
+            </div>
+            <p class="text-slate-600">Every law firm gets its own completely isolated workspace for client folders, legal docs, paralegals, and billing.</p>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Law Firm Name *</label>
+              <input id="rfFirmName" type="text" placeholder="e.g., Harborview Legal Group LLP" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Managing Partner Name *</label>
+                <input id="rfAdminName" type="text" placeholder="e.g., R. Vance, Esq." class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Default Hourly Rate ($/hr)</label>
+                <input id="rfRate" type="number" min="0" step="25" value="350" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono" />
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Work Email *</label>
+                <input id="rfEmail" type="email" placeholder="you@yourfirm.com" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Password (min 6 chars) *</label>
+                <input id="rfPassword" type="password" placeholder="Create strong password" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+            <label class="flex items-center gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+              <input id="rfStartBlank" type="checkbox" checked class="rounded text-indigo-600 focus:ring-indigo-500" />
+              <span class="text-slate-700 font-medium">Start with a clean blank workspace (no sample clients or demo invoices)</span>
+            </label>
+          </div>
+        `,
+        `
+          <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700">Cancel</button>
+          <button onclick="submitRegisterNewFirm()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Create Free Firm Workspace</button>
+        `
+      );
+    }
+
+    async function submitRegisterNewFirm() {
+      const firmName = (document.getElementById('rfFirmName').value || '').trim();
+      const adminName = (document.getElementById('rfAdminName').value || '').trim();
+      const email = (document.getElementById('rfEmail').value || '').trim().toLowerCase();
+      const password = document.getElementById('rfPassword').value || '';
+      const hourlyRate = Math.max(0, Number(document.getElementById('rfRate').value) || 350);
+      const startBlank = document.getElementById('rfStartBlank').checked;
+
+      if (!firmName || !adminName || !email || password.length < 6) {
+        showToast('Please enter firm name, your name, email, and a 6+ character password.', 'error');
+        return;
+      }
+
+      // If Live Supabase Auth is configured, also register the user in Supabase Auth
+      const supa = getSupabaseClient();
+      if (supa) {
+        try {
+          const { error } = await supa.auth.signUp({
+            email,
+            password,
+            options: { data: { full_name: adminName, firm_name: firmName, role: 'Managing Partner' } }
+          });
+          if (error) {
+            showToast('Supabase sign-up note: ' + error.message, 'warn');
+          }
+        } catch (e) {}
+      }
+
+      const newFirmId = 'firm_' + Date.now();
+      const parts = adminName.replace(/[^a-zA-Z ]/g, '').trim().split(/\s+/);
+      const initials = ((parts[0] ? parts[0][0] : 'M') + (parts[1] ? parts[1][0] : 'P')).toUpperCase();
+      const hashed = await hashPasswordPBKDF2(password);
+      const adminUserId = 'usr_' + Date.now();
+      const prevAuthConfig = state.authConfig ? JSON.parse(JSON.stringify(state.authConfig)) : { mode: 'local', supabaseUrl: '', supabaseAnonKey: '' };
+
+      // Save current firm before switching
+      saveState();
+      unlockedKeys.clear();
+
+      if (startBlank) {
+        state = {
+          firmId: newFirmId,
+          firmName,
+          currentUserId: adminUserId,
+          authConfig: prevAuthConfig,
+          users: [{
+            id: adminUserId,
+            name: adminName,
+            initials,
+            email,
+            passwordHash: hashed.hash,
+            passwordSalt: hashed.salt,
+            googleEmail: email,
+            githubHandle: '',
+            lastAuthMethod: supa ? 'Live Email & Password' : 'Email & Password (PBKDF2)',
+            role: 'Managing Partner',
+            hourlyRate,
+            active: true
+          }],
+          clients: [],
+          timeEntries: [],
+          invoices: [],
+          auditLog: [{
+            id: 'aud_' + Date.now(),
+            timestamp: todayISO() + ' 00:00',
+            actor: `${adminName} (Managing Partner)`,
+            action: 'Firm Created',
+            target: firmName,
+            detail: 'Created new isolated law firm workspace.'
+          }]
+        };
+      } else {
+        state = createInitialState();
+        state.firmId = newFirmId;
+        state.firmName = firmName;
+        state.authConfig = prevAuthConfig;
+        state.currentUserId = adminUserId;
+        state.users.unshift({
+          id: adminUserId,
+          name: adminName,
+          initials,
+          email,
+          passwordHash: hashed.hash,
+          passwordSalt: hashed.salt,
+          googleEmail: email,
+          githubHandle: '',
+          lastAuthMethod: supa ? 'Live Email & Password' : 'Email & Password (PBKDF2)',
+          role: 'Managing Partner',
+          hourlyRate,
+          active: true
+        });
+        const mercer = state.clients.find(c => c.id === 'cli_mercer');
+        if (mercer) mercer.security.encryptedVault = await encryptPayload(MERCER_SEED_SECRET, 'docketharbor');
+      }
+
+      activeFirmId = newFirmId;
+      saveState();
+      closeModal();
+      showToast(`Welcome to ${firmName}! Your isolated workspace is ready.`);
+      navigate('dashboard');
+    }
+
+    function switchFirmWorkspace(firmId) {
+      saveState();
+      unlockedKeys.clear();
+      const loaded = loadState(firmId);
+      if (loaded) {
+        state = loaded;
+        if (!state.authConfig) state.authConfig = { mode: 'local', supabaseUrl: '', supabaseAnonKey: '' };
+        activeFirmId = firmId;
+        try { localStorage.setItem(ACTIVE_FIRM_KEY, firmId); } catch (e) {}
+        showToast(`Switched to ${state.firmName}`, 'info');
+        closeModal();
+        navigate('dashboard');
+      }
     }
 
     // --- Modal: Add Firm User / Paralegal Login ---
