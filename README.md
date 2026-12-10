@@ -1,5 +1,7 @@
 # DocketHarbor — Free Law Firm Billing, Timekeeping & Secure Client Folders
 
+STILL WORKING OUT THE KINKS
+
 DocketHarbor is a free, local-first, all-in-one law office web application for billing, timekeeping, legal documentation, paralegal workflows, and AES-256-GCM encrypted client folders.
 
 ## Features
