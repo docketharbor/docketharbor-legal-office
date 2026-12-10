@@ -2902,29 +2902,20 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
             </div>
           </div>
 
-          <!-- Quick Start Steps -->
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-2">
-              <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center">1</div>
-              <h3 class="text-sm font-bold text-slate-900">Create a Client Folder</h3>
-              <p class="text-xs text-slate-600 leading-relaxed">Go to <strong>Client Folders → New Client Folder</strong>. Enter the client name, matter #, hourly rate, initial IOLTA retainer, and an optional <strong>AES-256 passphrase</strong> to lock the folder.</p>
-            </div>
-            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-2">
-              <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 font-bold text-xs flex items-center justify-center">2</div>
-              <h3 class="text-sm font-bold text-slate-900">Store & Draft Legal Docs</h3>
-              <p class="text-xs text-slate-600 leading-relaxed">Open any folder's <strong>Legal Docs & Case Files</strong> tab to upload PDFs/files or click <strong>Draft Legal Document</strong> to generate pleadings, motions, discovery, or intake forms from templates.</p>
-            </div>
-            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-2">
-              <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 font-bold text-xs flex items-center justify-center">3</div>
-              <h3 class="text-sm font-bold text-slate-900">Track Time & Bill WIP</h3>
-              <p class="text-xs text-slate-600 leading-relaxed">Use the live stopwatch in the top bar (auto-rounds to 0.1-hr increments) or log manual UTBMS entries. Click <strong>Bill Unbilled WIP</strong> to generate printable invoices and apply IOLTA trust payments.</p>
-            </div>
-            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-2">
-              <div class="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 font-bold text-xs flex items-center justify-center">4</div>
-              <h3 class="text-sm font-bold text-slate-900">Assign Roles & Back Up</h3>
-              <p class="text-xs text-slate-600 leading-relaxed">Add Attorney, Paralegal, and Billing logins under <strong>Team & Logins</strong>. Download encrypted <strong>.json</strong> backups regularly in <strong>Security & Auth</strong>.</p>
-            </div>
-          </div>
+          <section aria-labelledby="guide-workflows" class="space-y-3">
+            <h2 id="guide-workflows" class="font-bold text-lg">Using DocketHarbor from intake to invoice</h2>
+            <ol class="list-decimal pl-6 space-y-4">
+              <li><h3 class="font-semibold">Start with the right workspace</h3><p class="text-sm text-slate-700">The first dashboard contains sample matters. To start your own firm, choose <strong>Create Your Firm</strong>, enter the firm and managing partner details, and leave the blank-workspace option selected if you want to start without sample records. Firm records stay in this browser.</p></li>
+              <li><h3 class="font-semibold">Sign in and check your role</h3><p class="text-sm text-slate-700">Choose <strong>Switch Login</strong> on the dashboard or <strong>Test Staff Sign-In</strong> above. Choose <strong>Continue with Google</strong> or <strong>Continue with GitHub</strong> and complete the provider prompts. On return, check the staff name and role. The app matches active profiles by email in the current workspace. A new profile defaults to Managing Partner unless the account specifies a role.</p></li>
+              <li><h3 class="font-semibold">Set up your team</h3><p class="text-sm text-slate-700">As Managing Partner, open <strong>Team &amp; Logins</strong>. Use the staff form to enter each person’s details and role, then choose <strong>Create Login</strong>. Use the same email they will use to sign in.</p></li>
+              <li><h3 class="font-semibold">Open a matter</h3><p class="text-sm text-slate-700">Go to <strong>Client Folders → New Client Folder</strong>. Enter the client and matter details, check the hourly rate and opening retainer, then choose <strong>Create Folder</strong>. Open that folder before adding records so they are attached to the correct matter.</p></li>
+              <li><h3 class="font-semibold">File documents and track tasks</h3><p class="text-sm text-slate-700">In the folder’s <strong>Legal Docs &amp; Case Files</strong> tab, choose <strong>Upload / Add Case File</strong> for an existing file or <strong>Draft Legal Document</strong> for a template. Use <strong>Case &amp; Legal Docs</strong> to search unlocked matters. In <strong>Paralegal &amp; Clerical</strong>, choose <strong>Add Clerical Task</strong>, enter the task and select <strong>Add Task</strong>.</p></li>
+              <li><h3 class="font-semibold">Record work</h3><p class="text-sm text-slate-700">Select the matter in the top-bar timer, enter an activity note and start the timer when work begins. Stop it when finished. For a manual entry, open the folder’s <strong>Time &amp; Expenses</strong> tab and choose <strong>Add Time Entry</strong>. Check the hours, rate and billable setting before selecting <strong>Save Time Entry</strong>. Review entries in <strong>Timekeeper</strong>.</p></li>
+              <li><h3 class="font-semibold">Bill a client and record payment</h3><p class="text-sm text-slate-700">Open <strong>Billing &amp; Invoices</strong> and choose <strong>Bill Unbilled WIP</strong> for the matter. The invoice includes that matter’s billable time entries that have not already been invoiced. Open the invoice preview and choose <strong>Print / Save PDF</strong> for a copy to send. Record payment separately. The trust payment option requires permission and enough client trust funds to cover the balance.</p></li>
+              <li><h3 class="font-semibold">Protect a folder and end a session</h3><p class="text-sm text-slate-700">Use <strong>Set Folder Passphrase</strong> in the folder’s security tab to enable protection. Keep the passphrase available for unlocking the folder. Use <strong>Sign Out &amp; Lock Session</strong> in the top bar when finished, then <strong>Sign In to Law Office</strong> when you return.</p></li>
+              <li><h3 class="font-semibold">Back up or move the workspace</h3><p class="text-sm text-slate-700">In <strong>Security &amp; Auth</strong>, choose <strong>Download Vault Backup (.json)</strong>. Store the file privately because it can include readable firm data. To load a saved workspace, choose <strong>Restore Backup (.json)</strong> and select the file. Restoring replaces the current workspace data. Export a copy first if you need to keep it.</p></li>
+            </ol>
+          </section>
 
           <!-- Detailed Workflow Sections -->
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -2973,7 +2964,7 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
               <li>Enter your <strong>Law Firm Name</strong>, <strong>Managing Partner Name</strong>, <strong>Work Email</strong>, and a strong <strong>Password</strong>.</li>
               <li>Keep <strong>Start with a clean blank workspace</strong> checked so you start with zero sample data.</li>
               <li>Open <strong>Team & Logins</strong> to add accounts for your firm's Attorneys, Paralegals, and Billing/Clerical staff.</li>
-              <li>Use <strong>Security & Auth → Download Vault Backup (.json)</strong> anytime to save an encrypted backup of your firm's records.</li>
+              <li>Use <strong>Security & Auth → Download Vault Backup (.json)</strong> to save a copy of this browser’s firm records.</li>
             </ol>
           </div>
         </div>
