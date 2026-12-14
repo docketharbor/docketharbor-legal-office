@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
+<title>Local Document Vault | DocketHarbor</title>
+<link rel="stylesheet" href="document-vault.css">
+<script defer src="vault-crypto.js"></script>
+<script defer src="document-vault.js"></script>
+</head>
+<body>
+<main>
+<h1>Local Document Vault</h1>
+<p>Encrypt camera captures, PDFs and images on this device. This page does not upload files. Use a local folder outside OneDrive, iCloud Drive, Dropbox or other sync folders if you want to keep files off the cloud.</p>
+<p>Use a strong, unique passphrase. DocketHarbor cannot recover it. Keep an encrypted backup. This vault does not delete or encrypt your original files.</p>
+<p id="status" role="status" aria-live="polite">Starting vault…</p>
+<div id="controls" hidden>
+<section>
+<h2>Storage location</h2>
+<button id="choose-directory" type="button">Choose local vault folder</button>
+<button id="clear-directory" type="button" hidden>Disconnect folder</button>
+<p id="destination"></p>
+</section>
+<section>
+<h2>Encrypt a document</h2>
+<label for="camera">Take a photo with your iPhone or Android camera</label>
+<input id="camera" type="file" accept="image/*" capture="environment">
+<label for="import-file">Import a PDF or image (including scanner output)</label>
+<input id="import-file" type="file" accept="application/pdf,image/*,.pdf">
+<p>Encrypt one document at a time. On iPhone, look in the Files app for your browser’s download or use Save to Files if offered (choose On My iPhone to avoid iCloud). On Android, check your browser’s Downloads or the Files app. For multi-page scans, import a PDF made by your scanner software. For direct scanner control on Windows, Mac or Linux, see the <a href="https://github.com/docketharbor/docketharbor-legal-office#local-document-vault" target="_blank" rel="noopener noreferrer">desktop scanner setup</a>.</p>
+<label for="seal-password">Passphrase</label>
+<input id="seal-password" type="password" autocomplete="new-password">
+<label for="seal-confirm">Confirm passphrase</label>
+<input id="seal-confirm" type="password" autocomplete="new-password">
+<button id="seal" type="button">Encrypt document</button>
+<button id="save-download" type="button" hidden>Save encrypted file</button>
+</section>
+<section>
+<h2>Open an encrypted document</h2>
+<label for="encrypted-file">Choose a .dhvault package</label>
+<input id="encrypted-file" type="file" accept=".dhvault">
+<div id="folder-browser" hidden>
+<label for="folder-files">Or choose from the connected folder</label>
+<select id="folder-files"></select>
+<button id="refresh" type="button">Refresh folder list</button>
+</div>
+<label for="open-password">Passphrase</label>
+<input id="open-password" type="password" autocomplete="off">
+<button id="open" type="button">Unlock and export</button>
+<p>An exported copy is no longer encrypted. Save it only where you intend to keep plaintext.</p>
+</section>
+</div>
+<noscript><p>The local vault requires JavaScript.</p></noscript>
+<p><a href="index.html">Back to DocketHarbor</a></p>
+</main>
+</body></html>
