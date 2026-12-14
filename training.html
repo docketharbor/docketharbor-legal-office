@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-q5CLRE6dYskN8TayZIfJCZqCKdIv6G5sl0GGxOIfLCU='; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'">
+<title>DocketHarbor Practice Training</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7fb;color:#172438;font:1rem/1.55 system-ui,sans-serif}
+main{max-width:44rem;margin:auto;padding:clamp(1rem,4vw,2.5rem)}
+h1,h2{line-height:1.2}
+.eyebrow{color:#234c9a;font-weight:750}
+section{padding:clamp(1rem,4vw,2rem);border:1px solid #c6d4e6;background:white;border-radius:.9rem}
+#progress{color:#234c9a;font-weight:750}
+#answers{display:grid;gap:.55rem}
+button{font:inherit;text-align:left;background:white;color:#172438;border:1px solid #8398b4;border-radius:.45rem;padding:.64rem .85rem;min-height:44px;cursor:pointer}
+button:hover:not(:disabled){background:#eef4fd}
+button:disabled{cursor:default;background:#f5f7fa;color:#46596f}
+button:focus-visible,a:focus-visible{outline:3px solid #b35500;outline-offset:3px}
+#steps:empty,#review:empty,#outcome:empty{display:none}
+#steps li,#review li{margin:.5rem 0}
+#answers [aria-pressed="true"]{background:#e0edff;border-color:#234c9a;box-shadow:inset 0 0 0 1px #234c9a}
+#next{background:#234c9a;color:white;margin-bottom:.45rem}
+#next:hover{background:#183a7e}
+#feedback:not(:empty){background:#eef4fd;border-left:4px solid #234c9a;padding:.75rem}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;margin-top:1rem}
+a{color:#173d91}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<p class="eyebrow">DOCKETHARBOR · PRACTICE</p>
+<h1>Try a day at the firm</h1>
+<p>No account required. Learn five common DocketHarbor workflows, then take a five-question quiz. Use only fictional information in the demo. This course does not create records, send invoices, or save quiz results.</p>
+<section aria-labelledby="lesson">
+<p id="progress">Starting training…</p>
+<h2 id="lesson" tabindex="-1"></h2>
+<p id="scenario"></p>
+<ol id="steps"></ol>
+<p id="outcome"></p>
+<div id="answers" aria-label="Choose your next step"></div>
+<ol id="review" aria-label="Quiz answer review"></ol>
+<p id="feedback" role="status" aria-live="polite"></p>
+<button id="next" type="button" hidden>Next lesson</button>
+<button id="retake" type="button" hidden>Retake quiz</button>
+<noscript><p>Enable JavaScript to use the practice exercises.</p></noscript>
+</section>
+<div class="actions">
+<a href="index.html">Back to DocketHarbor</a>
+<button id="restart" type="button">Restart training</button>
+</div>
+</main>
+<script>
+(() => {
+  'use strict';
+  const lessons = [
+    {
+      title:'Create a client matter',
+      scenario:'You’re opening a fictional Intake Review matter for Morgan Reed.',
+      steps:['On a phone, tap Open navigation. Choose Client Folders from the menu or desktop sidebar.',
+        'Choose New Client Folder. Enter Morgan Reed as the sample client, add Intake Review as the matter title, and complete the required fields with sample details.',
+        'Choose Create Folder. Find the new entry in Client Folders and open it before entering documents or time.'],
+      outcome:'A separate matter with tabs for case files, time and billing.',
+      question:'You need a new case workspace for a fictional client. Where do you start?',
+      options:['Billing & Invoices → Print / Save PDF','Client Folders → New Client Folder','Team & Logins → Create Login'], correct:1,
+      explanation:'Client Folders creates a separate workspace so later entries go to the right matter.'
+    },{
+      title:'Draft a document inside the matter',
+      scenario:'You need a first draft of a sample letter for Morgan Reed.',
+      steps:['Open Morgan Reed’s folder and select Legal Docs & Case Files.',
+        'Select Draft Legal Document. Choose a template, give the document a clear title, and enter fictional details in the draft.',
+        'Use the save button in the draft dialog. Check the new entry in the matter’s document list and review it before sharing or filing.'],
+      outcome:'A saved draft inside Morgan’s matter. Saving does not file or send the document.',
+      question:'Which path creates a new draft rather than uploading a file you already have?',
+      options:['Upload / Add Case File','New Client Folder','Legal Docs & Case Files → Draft Legal Document'], correct:2,
+      explanation:'Draft Legal Document opens the template workflow. Upload / Add Case File is for an existing document.'
+    },{
+      title:'Log time after work is finished',
+      scenario:'You spent 18 minutes reviewing a fictional intake packet.',
+      steps:['Open Morgan Reed’s matter and choose Time & Expenses.',
+        'Choose Add Time Entry. Enter 0.3 hours for 18 minutes and add a short note such as Review intake packet.',
+        'Check the rate and whether the entry is billable, then select Save Time Entry. Open Timekeeper to confirm the entry appears under the right matter.'],
+      outcome:'A 0.3-hour entry associated with Morgan’s matter, marked billable only if you selected that option.',
+      question:'Where do you log work that has already happened without starting the timer?',
+      options:['Time & Expenses → Add Time Entry','Folder Security & Info → Lock Folder','Case & Legal Docs → Search'], correct:0,
+      explanation:'A manual time entry records work after the fact. The timer is for tracking work as you do it.'
+    },{
+      title:'Build and review a sample invoice',
+      scenario:'Morgan’s matter has a billable entry that hasn’t been invoiced.',
+      steps:['Open the matter’s Billing & Invoices tab.',
+        'Choose Bill Unbilled WIP. WIP means work in progress; here it refers to billable work not yet included on an invoice.',
+        'Open the invoice preview. Check the client, entries, rates, and total. Choose Print / Save PDF only if you want a sample copy. Record actual payments separately.'],
+      outcome:'An invoice preview you can review. The course itself never sends a bill.',
+      question:'Which action builds an invoice from work that hasn’t been billed?',
+      options:['Record a payment first','Billing & Invoices → Bill Unbilled WIP','Download Vault Backup'], correct:1,
+      explanation:'Bill Unbilled WIP brings in unbilled billable entries. Always review the preview before sharing it.'
+    },{
+      title:'Protect and back up a workspace',
+      scenario:'You’re stepping away after working in the demo.',
+      steps:['For a workspace backup, open Security & Auth and select Download Vault Backup (.json).',
+        'If practicing, use demo data only. For real work, store backups privately because an export can include readable information. Never send the workspace backup as a client attachment.',
+        'Use Sign Out & Lock Session before leaving a shared desk. Keep any folder passphrases in an approved secure place.'],
+      outcome:'A local backup file, if you chose to download one, and a locked app session after signing out.',
+      question:'What should you do with a workspace backup?',
+      options:['Attach it to the client’s email','Leave it in a public share','Store it privately and lock the session before leaving'], correct:2,
+      explanation:'A workspace backup can include readable records from more than one client. Keep it private and lock the app when you step away.'
+    }
+  ];
+  const $=id=>document.getElementById(id);
+  let phase='learn', index=0, selected=null, answers=[];
+  function add(tag,parent,text) {
+    const el=document.createElement(tag); el.textContent=text; parent.append(el); return el;
+  }
+  function draw(focus=true) {
+    selected=null;
+    for (const id of ['steps','answers','review']) $(id).replaceChildren();
+    $('outcome').textContent=''; $('feedback').textContent='';
+    $('retake').hidden=phase!=='complete'; $('next').hidden=phase==='complete';
+    $('next').disabled=phase==='quiz';
+    if (phase==='complete') {
+      const score=answers.filter((answer,i)=>answer===lessons[i].correct).length;
+      $('progress').textContent='Quiz complete · '+score+' of '+lessons.length+' correct';
+      $('lesson').textContent='Review your answers';
+      $('scenario').textContent='The score is for practice. Nothing was saved or sent to a firm.';
+      lessons.forEach((item,i)=>{
+        const li=add('li',$('review'),'');
+        add('strong',li,(answers[i]===item.correct?'Correct: ':'Review: ')+item.title);
+        add('p',li,'Your answer: '+item.options[answers[i]]+'. Correct answer: '+item.options[item.correct]+'.');
+        add('p',li,item.explanation);
+      });
+    } else {
+      const item=lessons[index];
+      $('progress').textContent=(phase==='learn'?'Lesson ':'Quiz question ')+(index+1)+' of '+lessons.length;
+      $('lesson').textContent=phase==='learn'?item.title:'Choose the best next step';
+      $('scenario').textContent=phase==='learn'?item.scenario:item.question;
+      const last=index===lessons.length-1;
+      $('next').textContent=phase==='learn'?(last?'Start quiz':'Next lesson'):(last?'See results':'Next question');
+      if (phase==='learn') {
+        item.steps.forEach(step=>add('li',$('steps'),step));
+        $('outcome').textContent='What you should see: '+item.outcome;
+      } else {
+        const buttons=item.options.map((option,i)=>{
+          const button=add('button',$('answers'),option);
+          button.type='button'; button.setAttribute('aria-pressed','false');
+          button.addEventListener('click',()=>{
+            selected=i;
+            buttons.forEach((el,j)=>el.setAttribute('aria-pressed',String(j===i)));
+            $('next').disabled=false;
+          });
+          return button;
+        });
+      }
+    }
+    if(focus) $('lesson').focus();
+  }
+  $('next').addEventListener('click',()=>{
+    if(phase==='learn') {
+      if (++index===lessons.length) {phase='quiz'; index=0;}
+    } else if(phase==='quiz' && selected!==null) {
+      answers.push(selected);
+      if (++index===lessons.length) phase='complete';
+    } else return;
+    draw();
+  });
+  $('retake').addEventListener('click',()=>{phase='quiz';index=0;answers=[];draw();});
+  $('restart').addEventListener('click',()=>{phase='learn';index=0;answers=[];draw();});
+  draw(false);
+})();
+</script>
+</body>
+</html>
