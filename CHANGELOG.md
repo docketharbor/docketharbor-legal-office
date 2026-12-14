@@ -1,5 +1,10 @@
 # DocketHarbor changelog
 
+## Unreleased — Shared Staff Case Portal pilot
+
+- Added separate firm-owner and office-manager workflows for verified, email-bound staff invitations and case assignment. Staff can open only cases assigned to them.
+- Kept existing folders, encrypted scans, billing and demo data outside the portal. The staging migration and two-account pilot checks are required before launch.
+
 ## 2026-12-14
 
 ### Search clients and case files

@@ -1,0 +1,21 @@
+:root{font-family:system-ui,sans-serif;color:#172338;background:#f4f7fc;color-scheme:light;line-height:1.55}
+*{box-sizing:border-box}
+body{margin:0}
+header,main{max-width:54rem;margin:auto;padding:1.25rem}
+header h1{margin:.3rem 0}
+a{color:#174987}
+main>section,details,#management{border:1px solid #b7c5db;background:#fff;border-radius:.6rem;padding:1rem;margin-block:1rem}
+form{margin-block:1rem;padding-block:.25rem}
+p{overflow-wrap:anywhere}
+label{display:block;font-weight:600;margin-bottom:.7rem}
+input,select,button{font:inherit;min-height:44px;padding:.45rem .7rem;border:1px solid #7b8aaa;border-radius:.3rem}
+input,select{display:block;width:100%;max-width:24rem;margin-top:.2rem;background:white;color:inherit}
+button{background:#153e74;color:#fff;cursor:pointer;margin:.2rem}
+button:disabled{opacity:.55;cursor:not-allowed}
+h3{margin-bottom:.4rem}
+ul{padding-left:1.3rem}
+li{margin:.4rem 0;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+#message{padding:.7rem;background:#e8f0fc;border-radius:.4rem}
+output{font:1rem ui-monospace,monospace;overflow-wrap:anywhere;user-select:all}
+:focus-visible{outline:3px solid #b85a00;outline-offset:2px}
