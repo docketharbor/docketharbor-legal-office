@@ -51,6 +51,12 @@
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     }
+    /* Keep wide tables inside their own scroller on small screens. */
+    #mainContent .overflow-x-auto { max-width: 100%; overflow-x: auto; }
+    @media (max-width: 1023px) {
+      #sidebar { height: 100vh; height: 100dvh; }
+      #sidebar nav { min-height: 0; overscroll-behavior: contain; }
+    }
     .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
     .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
     .scrollbar-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
@@ -135,6 +141,10 @@
           <span class="flex-1 text-left">Case & Legal Docs</span>
           <span id="navDocCount" class="text-[11px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">0</span>
         </button>
+        <a href="document-vault.html" target="_blank" rel="noopener noreferrer" class="w-full min-h-[44px] flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white">
+          <i data-lucide="scan-line" class="w-4 h-4 shrink-0"></i>
+          <span>Scan &amp; Local Vault</span>
+        </a>
         <button data-nav="timekeeper" onclick="navigate('timekeeper')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors text-slate-300 hover:bg-slate-800 hover:text-white">
           <i data-lucide="clock" class="w-4 h-4 shrink-0"></i>
           <span>Timekeeper</span>
@@ -188,7 +198,7 @@
       <header class="no-print sticky top-0 z-30 bg-white border-b border-slate-200 px-4 lg:px-6 py-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
-            <button class="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 hover:bg-slate-100" onclick="toggleMobileSidebar(true)" aria-label="Open navigation">
+            <button class="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 hover:bg-slate-100" id="mobileNavigationButton" onclick="toggleMobileSidebar(true)" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">
               <i data-lucide="menu" class="w-5 h-5"></i>
             </button>
             <div class="min-w-0">
@@ -1435,6 +1445,7 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
     function toggleMobileSidebar(open) {
       const sidebar = document.getElementById('sidebar');
       const backdrop = document.getElementById('mobileBackdrop');
+      document.getElementById('mobileNavigationButton').setAttribute('aria-expanded', String(Boolean(open)));
       if (open) {
         sidebar.classList.remove('-translate-x-full');
         backdrop.classList.remove('hidden');
@@ -3063,6 +3074,7 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
               <li><h3 class="font-semibold">Set up your team</h3><p class="text-sm text-slate-700">As Managing Partner, open <strong>Team &amp; Logins</strong>. Use the staff form to enter each person’s details and role, then choose <strong>Create Login</strong>. Use the same email they will use to sign in.</p></li>
               <li><h3 class="font-semibold">Open a matter</h3><p class="text-sm text-slate-700">Go to <strong>Client Folders → New Client Folder</strong>. Enter the client and matter details, check the hourly rate and opening retainer, then choose <strong>Create Folder</strong>. Open that folder before adding records so they are attached to the correct matter.</p></li>
               <li><h3 class="font-semibold">File documents and track tasks</h3><p class="text-sm text-slate-700">In the folder’s <strong>Legal Docs &amp; Case Files</strong> tab, choose <strong>Upload / Add Case File</strong> for an existing file or <strong>Draft Legal Document</strong> for a template. Use <strong>Case &amp; Legal Docs</strong> to search unlocked matters. In <strong>Paralegal &amp; Clerical</strong>, choose <strong>Add Clerical Task</strong>, enter the task and select <strong>Add Task</strong>.</p></li>
+              <li><h3 class="font-semibold">Scan to a local encrypted vault</h3><p class="text-sm text-slate-700">On a phone, tap the menu, then <strong>Scan &amp; Local Vault</strong>. On a computer, use the same link in the sidebar. Take a camera photo or pick a PDF or image, enter a strong vault passphrase twice, then choose <strong>Encrypt document</strong>. If you connected a local folder, the encrypted file is saved there. Otherwise tap <strong>Save encrypted file</strong> and check Files on iPhone or Downloads on Android. Choose a location outside cloud-synced folders if you want storage to stay on the device. To reopen a <code>.dhvault</code> file, return to the vault and use the same passphrase. Exporting an unlocked copy creates plaintext. Existing case files stay where they are; back up the new vault files separately.</p><p class="text-sm text-slate-700 mt-2">For direct Windows, Mac, or Linux scanner control, use the <a href="https://github.com/docketharbor/docketharbor-legal-office#local-document-vault" target="_blank" rel="noopener noreferrer" class="underline">desktop scanner setup in the GitHub guide</a>.</p></li>
               <li><h3 class="font-semibold">Record work</h3><p class="text-sm text-slate-700">Select the matter in the top-bar timer, enter an activity note and start the timer when work begins. Stop it when finished. For a manual entry, open the folder’s <strong>Time &amp; Expenses</strong> tab and choose <strong>Add Time Entry</strong>. Check the hours, rate and billable setting before selecting <strong>Save Time Entry</strong>. Review entries in <strong>Timekeeper</strong>.</p></li>
               <li><h3 class="font-semibold">Bill a client and record payment</h3><p class="text-sm text-slate-700">Open <strong>Billing &amp; Invoices</strong> and choose <strong>Bill Unbilled WIP</strong> for the matter. The invoice includes that matter’s billable time entries that have not already been invoiced. Open the invoice preview and choose <strong>Print / Save PDF</strong> for a copy to send. Record payment separately. The trust payment option requires permission and enough client trust funds to cover the balance.</p></li>
               <li><h3 class="font-semibold">Protect a folder and end a session</h3><p class="text-sm text-slate-700">Use <strong>Set Folder Passphrase</strong> in the folder’s security tab to enable protection. Keep the passphrase available for unlocking the folder. Use <strong>Sign Out &amp; Lock Session</strong> in the top bar when finished, then <strong>Sign In to Law Office</strong> when you return.</p></li>
