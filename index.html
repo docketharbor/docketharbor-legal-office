@@ -51,10 +51,25 @@
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     }
+    /* Keep wide tables inside their own scroller on small screens. */
+    #mainContent .overflow-x-auto { max-width: 100%; overflow-x: auto; }
+    @media (max-width: 1023px) {
+      #sidebar { height: 100vh; height: 100dvh; }
+      #sidebar nav { min-height: 0; overscroll-behavior: contain; }
+    }
     .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
     .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
     .scrollbar-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
     .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    #workspaceSearchForm { position:relative; margin-top:.65rem; max-width:36rem; }
+    #workspaceSearchForm input { box-sizing:border-box; width:100%; min-height:44px; border:1px solid #95a5bf; border-radius:.55rem; padding:.45rem .7rem; font-size:1rem; }
+    #workspaceSearchResults { position:absolute; inset-inline:0; top:100%; background:white; border:1px solid #a4b1c5; border-radius:.55rem; box-shadow:0 6px 15px #1e293b25; max-height:min(48vh,23rem); overflow:auto; z-index:2; }
+    #workspaceSearchResults[hidden] { display:none; }
+    #workspaceSearchResults p { padding:.6rem .75rem; font-size:.82rem; color:#334155; }
+    #workspaceSearchResults button { display:block; width:100%; text-align:left; padding:.62rem .75rem; border-top:1px solid #e2e8f0; min-height:44px; overflow-wrap:anywhere; }
+    #workspaceSearchResults button:hover, #workspaceSearchResults button:focus-visible { background:#eef2ff; }
+    #workspaceSearchResults button span { display:block; font-size:.78rem; color:#475569; }
     @media print {
       .no-print { display: none !important; }
       .print-only { display: block !important; }
@@ -126,6 +141,10 @@
           <span class="flex-1 text-left">Case & Legal Docs</span>
           <span id="navDocCount" class="text-[11px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">0</span>
         </button>
+        <a href="document-vault.html" target="_blank" rel="noopener noreferrer" class="w-full min-h-[44px] flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white">
+          <i data-lucide="scan-line" class="w-4 h-4 shrink-0"></i>
+          <span>Scan &amp; Local Vault</span>
+        </a>
         <button data-nav="timekeeper" onclick="navigate('timekeeper')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors text-slate-300 hover:bg-slate-800 hover:text-white">
           <i data-lucide="clock" class="w-4 h-4 shrink-0"></i>
           <span>Timekeeper</span>
@@ -143,6 +162,10 @@
           <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
           <span>Security & Auth</span>
         </button>
+        <a id="demoTrainingLink" href="training.html" hidden class="w-full items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white" style="min-height:44px">
+          <i data-lucide="graduation-cap" class="w-4 h-4 shrink-0 inline-block" aria-hidden="true"></i>
+          <span>Practice Training</span>
+        </a>
         <button data-nav="guide" onclick="navigate('guide')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors text-slate-300 hover:bg-slate-800 hover:text-white">
           <i data-lucide="book-open" class="w-4 h-4 shrink-0"></i>
           <span>How to Use</span>
@@ -175,7 +198,7 @@
       <header class="no-print sticky top-0 z-30 bg-white border-b border-slate-200 px-4 lg:px-6 py-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
-            <button class="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 hover:bg-slate-100" onclick="toggleMobileSidebar(true)" aria-label="Open navigation">
+            <button class="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 hover:bg-slate-100" id="mobileNavigationButton" onclick="toggleMobileSidebar(true)" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">
               <i data-lucide="menu" class="w-5 h-5"></i>
             </button>
             <div class="min-w-0">
@@ -214,6 +237,14 @@
             </button>
           </div>
         </div>
+        <form id="workspaceSearchForm" role="search" aria-label="Search workspace" onsubmit="event.preventDefault(); updateWorkspaceSearch();">
+          <label for="workspaceSearch" class="sr-only">Search clients and case files</label>
+          <input type="search" id="workspaceSearch" maxlength="120" aria-controls="workspaceSearchResults" autocomplete="off" placeholder="Search clients and case files" oninput="updateWorkspaceSearch();" onkeydown="if(event.key==='Escape'){clearWorkspaceSearch();}">
+          <div id="workspaceSearchResults" hidden>
+            <p id="workspaceSearchStatus" role="status" aria-live="polite"></p>
+            <div id="workspaceSearchList"></div>
+          </div>
+        </form>
       </header>
 
       <!-- Main View Content -->
@@ -1139,6 +1170,118 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
       return cfg.permissions.includes(permission);
     }
 
+    function refreshLockedFilenameIndex(client) {
+      if (!client.security?.encrypted || client.security.showLockedCaseFilenames !== true) {
+        if (client.security) delete client.security.lockedCaseFilenames;
+        return;
+      }
+      if (client.security.locked) return;
+      client.security.lockedCaseFilenames = [...new Set(
+        (client.caseDocuments || []).map(d => typeof d?.name === 'string' ? d.name : '')
+          .filter(Boolean)
+      )];
+    }
+
+    function toggleLockedFilenameSearch(id, checkbox) {
+      const client = getClientById(id);
+      if (!client?.security?.encrypted || !canUser('remove_encryption') ||
+          (checkbox.checked && (client.security.locked || !unlockedKeys.has(client.id)))) {
+        checkbox.checked = client?.security?.showLockedCaseFilenames === true;
+        return;
+      }
+      client.security.showLockedCaseFilenames = checkbox.checked;
+      refreshLockedFilenameIndex(client);
+      saveState();
+      render();
+    }
+
+    function findWorkspaceMatches(workspace, rawQuery) {
+      const query = String(rawQuery || '').trim().slice(0, 120).toLowerCase();
+      const clients = [], files = [];
+      if (query.length < 2) return {clients,files,clientCount:0,fileCount:0};
+      let clientCount=0, fileCount=0;
+      const matches = values => values.some(value => String(value ?? '').toLowerCase().includes(query));
+      for (const client of workspace?.clients || []) {
+        const clientMatch = matches([client.name, client.matterNumber, client.matterTitle, client.practiceArea]);
+        if (clientMatch) { clientCount++; if (clients.length < 8) clients.push(client); }
+        if (client.security?.locked) {
+          if (!client.security.encrypted || client.security.showLockedCaseFilenames !== true ||
+              !Array.isArray(client.security.lockedCaseFilenames)) continue;
+          for (const name of client.security.lockedCaseFilenames) {
+            if (typeof name !== 'string' || !(clientMatch || matches([name]))) continue;
+            fileCount++; if (files.length < 12) files.push({client, name, locked:true});
+          }
+          continue;
+        }
+        for (const doc of client.caseDocuments || []) {
+          if (!doc || !(clientMatch || matches([doc.name, doc.batesRef, doc.category,
+              ...(Array.isArray(doc.tags) ? doc.tags : [])]))) continue;
+          fileCount++;
+          if (files.length < 12) files.push({client, document:doc, name:doc.name, locked:false});
+        }
+      }
+      return {clients,files,clientCount,fileCount};
+    }
+
+    let searchWorkspace = null;
+    function clearWorkspaceSearch() {
+      const input = document.getElementById('workspaceSearch');
+      const box = document.getElementById('workspaceSearchResults');
+      const list = document.getElementById('workspaceSearchList');
+      const status = document.getElementById('workspaceSearchStatus');
+      if (input) input.value = '';
+      if (box) box.hidden = true;
+      if (list) list.replaceChildren();
+      if (status) status.textContent = '';
+    }
+
+    function updateWorkspaceSearch() {
+      const input = document.getElementById('workspaceSearch');
+      const box = document.getElementById('workspaceSearchResults');
+      const list = document.getElementById('workspaceSearchList');
+      const status = document.getElementById('workspaceSearchStatus');
+      if (!input || !box || !list || !status) return;
+      if (searchWorkspace !== state) { clearWorkspaceSearch(); searchWorkspace = state; }
+      const query = input.value.trim();
+      if (query.length < 2 || document.getElementById('sessionLockOverlay')?.classList.contains('flex')) {
+        box.hidden=true; list.replaceChildren(); status.textContent=''; return;
+      }
+      const workspace = state;
+      const m = findWorkspaceMatches(workspace, query);
+      list.replaceChildren();
+      status.textContent = m.clientCount || m.fileCount
+        ? m.clientCount+' client results and '+m.fileCount+' case file results. Showing up to 8 clients and 12 files.'
+        : 'No matching clients or case files in this workspace.';
+      function addResult(title, details, action) {
+        const button = document.createElement('button');
+        const caption = document.createElement('span');
+        button.type = 'button';
+        button.textContent = title;
+        caption.textContent = details;
+        button.append(caption);
+        button.addEventListener('click', () => {
+          if (workspace !== state || document.getElementById('sessionLockOverlay')?.classList.contains('flex')) {
+            clearWorkspaceSearch(); return;
+          }
+          clearWorkspaceSearch(); action();
+        });
+        list.append(button);
+      }
+      for (const client of m.clients) addResult(client.name, 'Client · '+(client.matterNumber || ''), () => {
+        if (getClientById(client.id)) openClientFolder(client.id);
+      });
+      for (const result of m.files) {
+        addResult(result.name || 'Case file', (result.locked ? 'Locked case file · ' : 'Case file · ')+result.client.name, () => {
+          const current = getClientById(result.client.id);
+          if (!current) return;
+          if (current.security?.locked) { openUnlockFolderModal(current.id); return; }
+          if (result.document) openDocumentPreviewModal(current.id, result.document.id, 'case');
+          else openClientFolder(current.id);
+        });
+      }
+      box.hidden = false;
+    }
+
     function getFirmStorageKey(firmId) {
       return firmId === 'firm_demo_default' ? STORAGE_KEY : ('docketharbor_workspace_' + firmId);
     }
@@ -1182,6 +1325,7 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
       try {
         const fid = state.firmId || activeFirmId || 'firm_demo_default';
         activeFirmId = fid;
+        state.clients.forEach(refreshLockedFilenameIndex);
         const toSave = JSON.parse(JSON.stringify(state));
         toSave.clients.forEach(c => {
           if (c.security && c.security.encrypted) {
@@ -1301,6 +1445,7 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
     function toggleMobileSidebar(open) {
       const sidebar = document.getElementById('sidebar');
       const backdrop = document.getElementById('mobileBackdrop');
+      document.getElementById('mobileNavigationButton').setAttribute('aria-expanded', String(Boolean(open)));
       if (open) {
         sidebar.classList.remove('-translate-x-full');
         backdrop.classList.remove('hidden');
@@ -1489,10 +1634,18 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
       }
     }
 
+    function isDemoTrainingAvailable(workspace, user) {
+      return workspace?.firmId === 'firm_demo_default' && !String(user?.lastAuthMethod || '').startsWith('Live ');
+    }
+
     function render() {
+      const trainingLink = document.getElementById('demoTrainingLink');
+      trainingLink.hidden = !isDemoTrainingAvailable(state, getCurrentUser());
+      trainingLink.classList.toggle('flex', !trainingLink.hidden);
       updateSidebarBadges();
       populateTimerClientSelect();
       updateTimerUI();
+      updateWorkspaceSearch();
 
       const titleEl = document.getElementById('pageTitle');
       const subEl = document.getElementById('pageSubtitle');
@@ -2363,6 +2516,14 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
               <div class="font-semibold text-slate-800">Current Status: ${c.security.encrypted ? (c.security.locked ? 'Encrypted & Locked' : 'Encrypted (Currently Unlocked)') : 'Standard Isolation (No Passphrase)'}</div>
               ${c.security.hint ? `<div class="text-slate-500">Passphrase Hint: ${esc(c.security.hint)}</div>` : ''}
             </div>
+            ${c.security.encrypted && canRemoveEnc ? `
+              <div class="rounded-xl border border-slate-200 p-3 text-xs">
+                <label class="flex items-center gap-2">
+                  <input type="checkbox" data-client-id="${esc(c.id)}" onchange="toggleLockedFilenameSearch(this.dataset.clientId,this)" ${c.security.showLockedCaseFilenames ? 'checked' : ''} ${c.security.locked && !c.security.showLockedCaseFilenames ? 'disabled' : ''}>
+                  <span class="font-semibold">Show case filenames in search while locked</span>
+                </label>
+                <p class="mt-1 text-slate-600">Off by default. When enabled, filenames remain visible in this browser and in backups. File contents stay encrypted. Unlock the folder before enabling.</p>
+              </div>` : ''}
             <div class="flex flex-wrap gap-2">
               ${!c.security.encrypted
                 ? `<button onclick="openEncryptFolderModal('${esc(c.id)}')" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"><i data-lucide="lock" class="w-3.5 h-3.5"></i>Set Folder Passphrase</button>`
@@ -2690,6 +2851,7 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
     // VIEW 7: LAW FIRM TEAM & LOGINS (ATTORNEY + PARALEGAL RBAC)
     // =========================================================================
     function renderTeamView() {
+      const showDemo = isDemoTrainingAvailable(state, getCurrentUser());
       const current = getCurrentUser();
       const canManage = canUser('manage_team');
 
@@ -2746,7 +2908,7 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
 
                   <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs">
                     <div class="text-slate-600">
-                      Rate: <strong class="text-slate-900">${fmtCurrency(u.hourlyRate)}/hr</strong> · Demo PW: <span class="font-mono bg-slate-100 px-1.5 py-0.5 rounded text-slate-800">${esc(u.password || 'DocketHarbor2026!')}</span>
+                      Rate: <strong class="text-slate-900">${fmtCurrency(u.hourlyRate)}/hr</strong>${showDemo ? ` · Demo PW: <span class="font-mono bg-slate-100 px-1.5 py-0.5 rounded text-slate-800">${esc(u.password || 'DocketHarbor2026!')}</span>` : ''}
                     </div>
                     <div class="flex items-center gap-1.5">
                       ${!isMe && u.active
@@ -2771,6 +2933,7 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
     // VIEW 8: SECURITY & BACKUP
     // =========================================================================
     function renderSecurityView() {
+      const showDemo = isDemoTrainingAvailable(state, getCurrentUser());
       return `
         <div class="space-y-6">
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -2821,10 +2984,10 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
                   <input type="file" accept=".json,application/json" class="hidden" onchange="importVaultBackup(event)" />
                 </label>
               </div>
-              <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
+              ${showDemo ? `<div class="pt-3 border-t border-slate-100 flex items-center justify-between">
                 <span class="text-xs text-slate-500">Want to start fresh with default sample matters?</span>
                 <button onclick="confirmResetDemoData()" class="text-xs font-semibold text-rose-600 hover:text-rose-800">Reset Sample Data</button>
-              </div>
+              </div>` : ''}
             </div>
           </div>
 
@@ -2880,6 +3043,7 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
     // VIEW 9: HOW TO USE / INSTRUCTIONS PAGE
     // =========================================================================
     function renderGuideView() {
+      const showDemo = isDemoTrainingAvailable(state, getCurrentUser());
       return `
         <div class="space-y-6">
           <!-- Hero Intro -->
@@ -2897,7 +3061,7 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
               </div>
               <div class="flex flex-wrap gap-2">
                 <button onclick="openNewClientModal()" class="px-3.5 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-semibold">Create First Client Folder</button>
-                <button onclick="openSwitchUserModal()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold">Test Staff Sign-In</button>
+                ${showDemo ? `<button onclick="openSwitchUserModal()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold">Test Staff Sign-In</button>` : ''}
               </div>
             </div>
           </div>
@@ -2905,11 +3069,12 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
           <section aria-labelledby="guide-workflows" class="space-y-3">
             <h2 id="guide-workflows" class="font-bold text-lg">Using DocketHarbor from intake to invoice</h2>
             <ol class="list-decimal pl-6 space-y-4">
-              <li><h3 class="font-semibold">Start with the right workspace</h3><p class="text-sm text-slate-700">The first dashboard contains sample matters. To start your own firm, choose <strong>Create Your Firm</strong>, enter the firm and managing partner details, and leave the blank-workspace option selected if you want to start without sample records. Firm records stay in this browser.</p></li>
-              <li><h3 class="font-semibold">Sign in and check your role</h3><p class="text-sm text-slate-700">Choose <strong>Switch Login</strong> on the dashboard or <strong>Test Staff Sign-In</strong> above. Choose <strong>Continue with Google</strong> or <strong>Continue with GitHub</strong> and complete the provider prompts. On return, check the staff name and role. The app matches active profiles by email in the current workspace. A new profile defaults to Managing Partner unless the account specifies a role.</p></li>
+              <li><h3 class="font-semibold">Start with the right workspace</h3><p class="text-sm text-slate-700">The demo has sample matters. A new firm opens a separate, empty workspace. Check the firm name before adding records. Workspace records currently stay in the browser where they are created.</p></li>
+              <li><h3 class="font-semibold">Sign in and check your role</h3><p class="text-sm text-slate-700">Choose <strong>Switch Login</strong> on the dashboard. Choose <strong>Continue with Google</strong> or <strong>Continue with GitHub</strong> and complete the provider prompts. On return, check the staff name and role. The app matches active profiles by email in the current workspace. Confirm your role before working with firm records.</p></li>
               <li><h3 class="font-semibold">Set up your team</h3><p class="text-sm text-slate-700">As Managing Partner, open <strong>Team &amp; Logins</strong>. Use the staff form to enter each person’s details and role, then choose <strong>Create Login</strong>. Use the same email they will use to sign in.</p></li>
               <li><h3 class="font-semibold">Open a matter</h3><p class="text-sm text-slate-700">Go to <strong>Client Folders → New Client Folder</strong>. Enter the client and matter details, check the hourly rate and opening retainer, then choose <strong>Create Folder</strong>. Open that folder before adding records so they are attached to the correct matter.</p></li>
               <li><h3 class="font-semibold">File documents and track tasks</h3><p class="text-sm text-slate-700">In the folder’s <strong>Legal Docs &amp; Case Files</strong> tab, choose <strong>Upload / Add Case File</strong> for an existing file or <strong>Draft Legal Document</strong> for a template. Use <strong>Case &amp; Legal Docs</strong> to search unlocked matters. In <strong>Paralegal &amp; Clerical</strong>, choose <strong>Add Clerical Task</strong>, enter the task and select <strong>Add Task</strong>.</p></li>
+              <li><h3 class="font-semibold">Scan to a local encrypted vault</h3><p class="text-sm text-slate-700">On a phone, tap the menu, then <strong>Scan &amp; Local Vault</strong>. On a computer, use the same link in the sidebar. Take a camera photo or pick a PDF or image, enter a strong vault passphrase twice, then choose <strong>Encrypt document</strong>. If you connected a local folder, the encrypted file is saved there. Otherwise tap <strong>Save encrypted file</strong> and check Files on iPhone or Downloads on Android. Choose a location outside cloud-synced folders if you want storage to stay on the device. To reopen a <code>.dhvault</code> file, return to the vault and use the same passphrase. Exporting an unlocked copy creates plaintext. Existing case files stay where they are; back up the new vault files separately.</p><p class="text-sm text-slate-700 mt-2">For direct Windows, Mac, or Linux scanner control, use the <a href="https://github.com/docketharbor/docketharbor-legal-office#local-document-vault" target="_blank" rel="noopener noreferrer" class="underline">desktop scanner setup in the GitHub guide</a>.</p></li>
               <li><h3 class="font-semibold">Record work</h3><p class="text-sm text-slate-700">Select the matter in the top-bar timer, enter an activity note and start the timer when work begins. Stop it when finished. For a manual entry, open the folder’s <strong>Time &amp; Expenses</strong> tab and choose <strong>Add Time Entry</strong>. Check the hours, rate and billable setting before selecting <strong>Save Time Entry</strong>. Review entries in <strong>Timekeeper</strong>.</p></li>
               <li><h3 class="font-semibold">Bill a client and record payment</h3><p class="text-sm text-slate-700">Open <strong>Billing &amp; Invoices</strong> and choose <strong>Bill Unbilled WIP</strong> for the matter. The invoice includes that matter’s billable time entries that have not already been invoiced. Open the invoice preview and choose <strong>Print / Save PDF</strong> for a copy to send. Record payment separately. The trust payment option requires permission and enough client trust funds to cover the balance.</p></li>
               <li><h3 class="font-semibold">Protect a folder and end a session</h3><p class="text-sm text-slate-700">Use <strong>Set Folder Passphrase</strong> in the folder’s security tab to enable protection. Keep the passphrase available for unlocking the folder. Use <strong>Sign Out &amp; Lock Session</strong> in the top bar when finished, then <strong>Sign In to Law Office</strong> when you return.</p></li>
@@ -2941,7 +3106,7 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
               </h3>
               <ul class="space-y-2.5 text-xs text-slate-600">
                 <li><strong class="text-slate-900">Strict Billing vs. Case Separation:</strong> Non-billing client files (pleadings, exhibits, discovery, contracts) live in <strong>Legal Docs & Case Files</strong> and are searchable firm-wide under <strong>Case & Legal Docs</strong>. Retainers and fee receipts stay in the <strong>Billing & Invoices</strong> tab.</li>
-                <li><strong class="text-slate-900">AES-256-GCM Per-Folder Lock:</strong> Enable a passphrase on any client folder (open <strong>Mercer BioLabs Inc.</strong> with demo passphrase <code>docketharbor</code> to test). Locked folders are encrypted in browser storage and hidden from global search until unlocked.</li>
+                <li><strong class="text-slate-900">AES-256-GCM Per-Folder Lock:</strong> Enable a passphrase on any client folder${showDemo ? ' (open <strong>Mercer BioLabs Inc.</strong> with demo passphrase <code>docketharbor</code> to test)' : ''}. Locked folders are encrypted in browser storage and hidden from global search until unlocked.</li>
                 <li><strong class="text-slate-900">Lock Session Button:</strong> Click the <strong>Sign Out / Lock</strong> icon in the top-right bar whenever stepping away from a shared desk—all encrypted folders seal automatically.</li>
               </ul>
             </div>
@@ -2962,7 +3127,7 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
             <ol class="list-decimal list-inside space-y-2 text-xs text-slate-700">
               <li>Click <strong>Create Your Firm</strong> on the Dashboard (or open <strong>Switch Login → Create New Firm (Free)</strong>).</li>
               <li>Enter your <strong>Law Firm Name</strong>, <strong>Managing Partner Name</strong>, <strong>Work Email</strong>, and a strong <strong>Password</strong>.</li>
-              <li>Keep <strong>Start with a clean blank workspace</strong> checked so you start with zero sample data.</li>
+              <li>New firms always start with no sample data.</li>
               <li>Open <strong>Team & Logins</strong> to add accounts for your firm's Attorneys, Paralegals, and Billing/Clerical staff.</li>
               <li>Use <strong>Security & Auth → Download Vault Backup (.json)</strong> to save a copy of this browser’s firm records.</li>
             </ol>
@@ -2999,7 +3164,8 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
       const activeUsers = state.users.filter(u => u.active);
       const targetUser = activeUsers.find(u => u.id === preselectUserId) || null;
       const preEmail = targetUser ? targetUser.email : '';
-      const firms = loadFirmsIndex();
+      const showDemo = isDemoTrainingAvailable(state, getCurrentUser());
+      const firms = loadFirmsIndex().filter(f => showDemo || f.id !== 'firm_demo_default');
 
       openModal(
         'Sign In or Register Your Law Firm (Free)',
@@ -3054,7 +3220,7 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
               </div>
             </div>
 
-            <!-- Quick-Fill Demo Accounts -->
+            ${showDemo ? `<!-- Quick-Fill Demo Accounts -->
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
               <div class="text-[11px] font-semibold text-slate-600">Quick-Fill Demo Firm Credentials:</div>
               <div class="flex flex-wrap gap-1.5">
@@ -3065,7 +3231,7 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
                 `).join('')}
               </div>
               <div class="text-[10px] text-slate-400">Local demo mode: Google & GitHub sign-in authenticate against your firm's linked local profiles with no external server required.</div>
-            </div>
+            </div>` : ''}
           </div>
         `,
         `
@@ -3089,6 +3255,7 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
     }
 
     function fillDemoCredentials(userId) {
+      if (!isDemoTrainingAvailable(state, getCurrentUser())) return;
       const u = state.users.find(x => x.id === userId && x.active);
       if (!u) return;
       const emailEl = document.getElementById('loginEmailInput');
@@ -3152,6 +3319,8 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
     }
 
     async function signOutAndLockSession() {
+      clearWorkspaceSearch();
+      pendingSocialSetupId = null;
       await lockAllEncryptedFolders();
       const supa = getSupabaseClient();
       if (supa) {
@@ -3180,12 +3349,13 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
         try {
           const { error } = await supa.auth.signInWithOAuth({
             provider,
-            options: { redirectTo: window.location.href }
+            options: { redirectTo: new URL('index.html', window.location.href).href }
           });
           if (error) showToast(error.message || 'OAuth redirect failed.', 'error');
           return;
         } catch (e) {
-          showToast('Live OAuth failed; falling back to local selector.', 'warn');
+          showToast('Could not reach the sign-in provider. No account was created.', 'error');
+          return;
         }
       }
       const isGoogle = provider === 'google';
@@ -3319,10 +3489,7 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
                 <input id="rfPassword" type="password" placeholder="Create strong password" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
               </div>
             </div>
-            <label class="flex items-center gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
-              <input id="rfStartBlank" type="checkbox" checked class="rounded text-indigo-600 focus:ring-indigo-500" />
-              <span class="text-slate-700 font-medium">Start with a clean blank workspace (no sample clients or demo invoices)</span>
-            </label>
+            <p class="text-slate-700">Your firm starts with no sample clients, invoices, or staff accounts.</p>
           </div>
         `,
         `
@@ -3338,7 +3505,6 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
       const email = (document.getElementById('rfEmail').value || '').trim().toLowerCase();
       const password = document.getElementById('rfPassword').value || '';
       const hourlyRate = Math.max(0, Number(document.getElementById('rfRate').value) || 350);
-      const startBlank = document.getElementById('rfStartBlank').checked;
 
       if (!firmName || !adminName || !email || password.length < 6) {
         showToast('Please enter firm name, your name, email, and a 6+ character password.', 'error');
@@ -3371,45 +3537,12 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
       saveState();
       unlockedKeys.clear();
 
-      if (startBlank) {
-        state = {
-          firmId: newFirmId,
-          firmName,
-          currentUserId: adminUserId,
-          authConfig: prevAuthConfig,
-          users: [{
-            id: adminUserId,
-            name: adminName,
-            initials,
-            email,
-            passwordHash: hashed.hash,
-            passwordSalt: hashed.salt,
-            googleEmail: email,
-            githubHandle: '',
-            lastAuthMethod: supa ? 'Live Email & Password' : 'Email & Password (PBKDF2)',
-            role: 'Managing Partner',
-            hourlyRate,
-            active: true
-          }],
-          clients: [],
-          timeEntries: [],
-          invoices: [],
-          auditLog: [{
-            id: 'aud_' + Date.now(),
-            timestamp: todayISO() + ' 00:00',
-            actor: `${adminName} (Managing Partner)`,
-            action: 'Firm Created',
-            target: firmName,
-            detail: 'Created new isolated law firm workspace.'
-          }]
-        };
-      } else {
-        state = createInitialState();
-        state.firmId = newFirmId;
-        state.firmName = firmName;
-        state.authConfig = prevAuthConfig;
-        state.currentUserId = adminUserId;
-        state.users.unshift({
+      state = {
+        firmId: newFirmId,
+        firmName,
+        currentUserId: adminUserId,
+        authConfig: prevAuthConfig,
+        users: [{
           id: adminUserId,
           name: adminName,
           initials,
@@ -3422,10 +3555,19 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
           role: 'Managing Partner',
           hourlyRate,
           active: true
-        });
-        const mercer = state.clients.find(c => c.id === 'cli_mercer');
-        if (mercer) mercer.security.encryptedVault = await encryptPayload(MERCER_SEED_SECRET, 'docketharbor');
-      }
+        }],
+        clients: [],
+        timeEntries: [],
+        invoices: [],
+        auditLog: [{
+          id: 'aud_' + Date.now(),
+          timestamp: todayISO() + ' 00:00',
+          actor: `${adminName} (Managing Partner)`,
+          action: 'Firm Created',
+          target: firmName,
+          detail: 'Created new isolated law firm workspace.'
+        }]
+      };
 
       activeFirmId = newFirmId;
       saveState();
@@ -4005,6 +4147,8 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
       c.security.locked = false;
       c.security.hint = '';
       c.security.encryptedVault = null;
+      c.security.showLockedCaseFilenames = false;
+      delete c.security.lockedCaseFilenames;
       unlockedKeys.delete(c.id);
       addAudit('Encryption Removed', `${c.name} (${c.matterNumber})`, 'Passphrase lock removed from folder.');
       saveState();
@@ -4658,6 +4802,7 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
     }
 
     function confirmResetDemoData() {
+      if (!isDemoTrainingAvailable(state, getCurrentUser())) return;
       openModal(
         'Reset Sample Firm Data',
         `<p class="text-xs text-slate-600">This will restore the default sample client folders, firm logins, time entries, and invoices. Export a backup first if you want to keep your current entries.</p>`,
@@ -4669,6 +4814,7 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
     }
 
     async function executeResetDemoData() {
+      if (!isDemoTrainingAvailable(state, getCurrentUser())) return;
       unlockedKeys.clear();
       state = createInitialState();
       const mercer = state.clients.find(c => c.id === 'cli_mercer');
@@ -4684,6 +4830,136 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
     // =========================================================================
     // BOOTSTRAP
     // =========================================================================
+    // The provider verifies identity; it never decides a DocketHarbor role.
+    let pendingSocialSetupId = null;
+    let socialSetupInProgress = false;
+
+    function verifiedSocialProfile(user) {
+      const provider = user?.app_metadata?.provider;
+      if (!['google','github'].includes(provider) || !user?.email_confirmed_at ||
+          typeof user.id !== 'string' || !user.id.trim() || typeof user.email !== 'string') return null;
+      const email = user.email.trim().toLowerCase();
+      if (!email.includes('@')) return null;
+      const name = String(user.user_metadata?.full_name || user.user_metadata?.name || email.split('@')[0]).slice(0, 100);
+      return { id:user.id, email, name, provider };
+    }
+
+    function knownSocialWorkspace(profile) {
+      let legacy = false;
+      for (const { id } of loadFirmsIndex()) {
+        if (typeof id !== 'string' || id === 'firm_demo_default') continue;
+        try {
+          const workspace = state?.firmId === id ? state : JSON.parse(localStorage.getItem(getFirmStorageKey(id)));
+          if (!workspace || workspace.firmId !== id || !Array.isArray(workspace.users)) continue;
+          const bound = workspace.users.find(u => u.authUserId === profile.id);
+          if (bound) return bound.active ? {workspace, user:bound} : {blocked:true};
+          if (workspace.users.some(u => String(u.email || '').toLowerCase() === profile.email)) legacy = true;
+        } catch (_) {
+          // An unreadable local record is never selected or replaced.
+        }
+      }
+      return legacy ? {blocked:true} : null;
+    }
+
+    function openSocialFirmSetup(profile) {
+      pendingSocialSetupId = profile.id;
+      const label = profile.provider === 'google' ? 'Google' : 'GitHub';
+      openModal('Set up your new firm', [
+        '<div class="space-y-3.5 text-xs">',
+        '<p>Signed in with ' + label + ' as <strong>' + esc(profile.email) + '</strong>.</p>',
+        '<p>This creates a new workspace on this browser. It does not join, sync, or replace another firm.</p>',
+        '<label class="block font-semibold" for="socialFirmName">Law firm name</label>',
+        '<input id="socialFirmName" type="text" required maxlength="120" autocomplete="organization" class="w-full px-3 py-2 border rounded-xl">',
+        '<label class="flex items-center gap-2">',
+        '<input id="socialStartBlank" type="checkbox" checked onchange="document.getElementById(\'createSocialFirm\').disabled = !this.checked">',
+        '<span>Start with a clean blank workspace</span></label>',
+        '<p>No sample clients, staff or invoices will carry over. Uncheck to leave setup without creating a firm.</p></div>'
+      ].join(''), [
+        '<button type="button" onclick="cancelSocialFirmSetup()" class="px-3 py-2 border rounded-xl">Not now</button>',
+        '<button id="createSocialFirm" type="button" onclick="submitSocialFirmSetup()" class="px-3 py-2 rounded-xl bg-indigo-600 text-white disabled:opacity-50">Create Your Firm</button>'
+      ].join(''));
+    }
+
+    function cancelSocialFirmSetup() {
+      pendingSocialSetupId = null;
+      closeModal();
+    }
+
+    async function submitSocialFirmSetup() {
+      const name = document.getElementById('socialFirmName')?.value.trim();
+      if (!document.getElementById('socialStartBlank')?.checked || !pendingSocialSetupId || socialSetupInProgress) return;
+      if (!name || name.length > 120) { showToast('Enter your law firm name.', 'warn'); return; }
+      const expectedId = pendingSocialSetupId;
+      socialSetupInProgress = true;
+      const button = document.getElementById('createSocialFirm');
+      if (button) button.disabled = true;
+      try {
+        const client = getSupabaseClient();
+        if (!client) return;
+        const {data,error} = await client.auth.getUser();
+        const profile = error ? null : verifiedSocialProfile(data?.user);
+        if (pendingSocialSetupId !== expectedId || !document.getElementById('socialStartBlank')?.checked) return;
+        if (!profile || profile.id !== expectedId) { showToast('Please sign in again before creating the firm.', 'warn'); return; }
+        if (knownSocialWorkspace(profile)) { showToast('This account already matches a workspace on this browser. Use its existing sign-in.', 'warn'); return; }
+        const prior = state;
+        const priorActive = activeFirmId;
+        const newFirmId = 'firm_' + crypto.randomUUID();
+        const ownerId = 'usr_social_' + crypto.randomUUID();
+        const owner = {
+          id:ownerId, authUserId:profile.id, active:true, email:profile.email,
+          name:profile.name, initials:profile.name.slice(0,2).toUpperCase(), role:'Managing Partner',
+          hourlyRate:350, lastAuthMethod:'Live '+profile.provider,
+          googleEmail:'', githubHandle:'', passwordHash:'', passwordSalt:''
+        };
+        state = {
+          firmId:newFirmId, firmName:name, currentUserId:ownerId,
+          authConfig:prior?.authConfig, users:[owner], clients:[], timeEntries:[], invoices:[], auditLog:[]
+        };
+        saveState();
+        if (localStorage.getItem(ACTIVE_FIRM_KEY) !== newFirmId || !localStorage.getItem(getFirmStorageKey(newFirmId))) {
+          state = prior;
+          activeFirmId = priorActive;
+          showToast('The browser could not save the workspace. Check site storage permissions and try again.', 'error');
+          return;
+        }
+        unlockedKeys.clear();
+        pendingSocialSetupId = null;
+        closeModal();
+        showToast('Your empty workspace is ready.', 'success');
+        navigate('dashboard');
+      } catch (_) {
+        showToast('Could not verify your sign-in or create the workspace. Please try again.', 'error');
+      } finally {
+        socialSetupInProgress = false;
+        if (button) button.disabled = !document.getElementById('socialStartBlank')?.checked;
+      }
+    }
+
+    async function finishSocialSignIn(client) {
+      if (!client) return;
+      try {
+        const {data,error} = await client.auth.getUser();
+        const profile = error ? null : verifiedSocialProfile(data?.user);
+        if (!profile) return;
+        const match = knownSocialWorkspace(profile);
+        if (match?.blocked) {
+          showToast('Use the existing firm sign-in. A matching email alone does not grant access.', 'warn');
+          return;
+        }
+        if (match?.workspace) {
+          unlockedKeys.clear();
+          state = match.workspace;
+          state.currentUserId = match.user.id;
+          saveState();
+          render();
+          return;
+        }
+        openSocialFirmSetup(profile);
+      } catch (_) {
+        // An unavailable provider cannot create or change a workspace.
+      }
+    }
+
     async function initApp() {
       const loaded = loadState();
       if (loaded) {
@@ -4697,39 +4973,8 @@ Assigned Staff: ${user.name} (${user.role}) | Date: ${todayISO()}
         }
         saveState();
       }
-      const supa = getSupabaseClient();
-      if (supa) {
-        try {
-          const { data } = await supa.auth.getSession();
-          if (data && data.session && data.session.user && data.session.user.email) {
-            const sUser = data.session.user;
-            const sEmail = sUser.email.toLowerCase();
-            let matched = state.users.find(x => x.active && x.email.toLowerCase() === sEmail);
-            if (!matched) {
-              const displayName = (sUser.user_metadata && (sUser.user_metadata.full_name || sUser.user_metadata.name)) || sEmail.split('@')[0];
-              const provider = (sUser.app_metadata && sUser.app_metadata.provider) ? sUser.app_metadata.provider : 'OAuth';
-              matched = {
-                id: 'usr_oauth_' + Date.now(),
-                name: displayName,
-                initials: displayName.slice(0, 2).toUpperCase(),
-                email: sEmail,
-                passwordHash: '',
-                passwordSalt: '',
-                googleEmail: provider === 'google' ? sEmail : '',
-                githubHandle: provider === 'github' ? ((sUser.user_metadata && sUser.user_metadata.user_name) || displayName) : '',
-                lastAuthMethod: 'Live ' + provider,
-                role: (sUser.user_metadata && sUser.user_metadata.role) || 'Managing Partner',
-                hourlyRate: 375,
-                active: true
-              };
-              state.users.push(matched);
-            }
-            state.currentUserId = matched.id;
-            saveState();
-          }
-        } catch (e) {}
-      }
       render();
+      await finishSocialSignIn(getSupabaseClient());
     }
 
     window.addEventListener('DOMContentLoaded', initApp);
