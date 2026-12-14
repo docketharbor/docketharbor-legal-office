@@ -1,0 +1,7 @@
+{
+  "name": "docketharbor-legal-office",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": { "test": "node --test tests/*.cjs" },
+  "devDependencies": { "@electric-sql/pglite": "0.3.14" }
+}

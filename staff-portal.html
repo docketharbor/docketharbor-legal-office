@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; connect-src https://prndizpgwslbziscqzkr.supabase.co; base-uri 'none'; object-src 'none'; form-action 'none'">
+<title>Staff Case Portal · DocketHarbor</title>
+<link rel="stylesheet" href="staff-portal.css">
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" integrity="sha384-2zrRDgDHSYB/GN3nFW3fsZXoxEhKIr3N2h63Tc6DEOB9JJdFIu8xMJT2Cph/gBil" crossorigin="anonymous"></script>
+<script defer src="staff-portal.js"></script>
+</head>
+<body>
+<header><a href="index.html">← DocketHarbor</a><h1>Staff Case Portal</h1><p>Pilot: use fictional cases only. Sign in to see assigned cases. Documents, scans, and billing stay in the local workspace and are not uploaded here.</p></header>
+<main>
+<p role="status" id="message" aria-live="polite">Checking staff sign-in…</p>
+<section id="signin" hidden>
+<h2>Sign in</h2><p>Use the email address your manager invited. If you use a shared device, sign out when you finish.</p>
+<button type="button" id="google">Continue with Google</button>
+<button type="button" id="github">Continue with GitHub</button>
+<form id="login"><label>Work email <input name="email" type="email" autocomplete="email" required maxlength="254"></label>
+<label>Password <input name="password" type="password" autocomplete="current-password" required></label><button>Sign in with password</button></form>
+<form id="signup"><label>New account email <input name="email" type="email" autocomplete="email" required maxlength="254"></label>
+<label>New password <input name="password" type="password" minlength="12" autocomplete="new-password" required></label>
+<button>Create account</button></form>
+</section>
+<section id="workspace" hidden>
+<h2>Workspace</h2><p id="account"></p><button type="button" id="logout">Sign out</button>
+<form id="accept"><label>Invitation code <input name="code" autocomplete="off" spellcheck="false" minlength="64" maxlength="64" required></label><button>Join firm</button></form>
+<details id="create"><summary>Set up a new shared firm (owner)</summary>
+<form id="createFirm"><label>Firm name <input name="name" maxlength="100" required></label><button>Create shared firm</button></form>
+<p>A shared firm starts empty and does not import demo or browser-local records.</p></details>
+<div id="ready" hidden>
+<label>Active firm <select id="firms"></select></label>
+<h2 id="case-heading" tabindex="-1">Cases</h2><p id="role"></p><ul id="cases"></ul>
+<section id="caseDetail" hidden><h3 id="detailTitle" tabindex="-1"></h3><p id="detailText"></p><button type="button" id="closeDetail">Back to cases</button></section>
+<section id="management" hidden>
+<h2>Firm management</h2>
+<form id="caseForm"><h3>Add or update a shared case</h3><p>Enter only the reference, short case name, and status that staff should see. Nothing is copied from an existing folder.</p>
+<label>Case to edit <select name="case_id" id="editCases"></select></label>
+<label>Case reference <input name="reference" maxlength="60" required></label>
+<label>Case name <input name="title" maxlength="150" required></label>
+<label>Status <select name="status"><option>Open</option><option>On hold</option><option>Closed</option></select></label>
+<button>Save shared case</button></form>
+<form id="invite"><h3>Invite staff</h3><label>Staff work email <input name="email" maxlength="254" type="email" required></label>
+<label>Staff role <select name="role" id="staffRole"><option value="paralegal">Paralegal</option><option value="attorney">Attorney</option><option value="staff">Staff</option><option value="manager">Office Manager</option></select></label><button>Create invite</button></form>
+<p id="codePanel" hidden><strong>One-time code (expires in 24 hours):</strong> <output id="code"></output> <button type="button" id="clearCode">Hide code</button><br>Share it privately with the invited staff member. DocketHarbor does not email it for you.</p>
+<h3>Pending invites</h3><ul id="pending"></ul>
+<form id="assign"><h3>Assign a case</h3>
+<label>Case <select name="case_id" id="assignCases" required></select></label>
+<label>Staff member <select name="staff_id" id="assignPeople" required></select></label><button>Assign case</button></form>
+<h3>Current case assignments</h3><ul id="assignments"></ul>
+<h3>Firm staff</h3><ul id="staff"></ul>
+</section>
+</div>
+</section>
+</main>
+</body>
+</html>

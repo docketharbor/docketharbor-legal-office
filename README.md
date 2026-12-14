@@ -85,3 +85,15 @@ For test and release notes see [CHANGELOG.md](CHANGELOG.md). This feature does n
 ## License & Third-Party Credits
 
 Licensed under the MIT License — see `LICENSE` and `THIRD_PARTY_LICENSES.md`.
+
+## Shared Staff Case Portal (pilot, not enabled by this repository alone)
+
+The portal is separate from the demo and main browser-local workspace. It is a **fictional-data pilot**, and shares only a case reference, short name, and status that a firm owner or manager expressly enters. It doesn't copy local folders, notes, client documents, encrypted scans, invoices, or billing records. Staff access is read-only; there is no role self-promotion or joining by email alone.
+
+1. On a staging Supabase project and controlled HTTPS test site, set the portal's project URL, public publishable key, and CSP connection origin. Enable verified sign-in, keep email confirmation required, and add the portal's exact callback URL to **Authentication → URL Configuration → Redirect URLs**. Email/password registration needs working confirmation mail for non-team addresses; configure approved SMTP or start the test with dedicated Google/GitHub accounts.
+2. Apply the versioned migration in `supabase/migrations`. In SQL Editor, enroll only an approved, verified pilot owner by exact Auth user ID from the dashboard. For example, after confirming the destination and identity, run `insert into dh_staff_private.pilot_owners(user_id) values ('<verified-owner-uuid>');`. Never put admin keys, database passwords, invitation codes or real case data in GitHub.
+3. The owner signs in, creates a blank shared firm, and privately gives an invited staff member the one-time code. The recipient signs in with the exact verified work email and enters the code under **Join firm** within 24 hours.
+4. In the owner/manager view, create a fictional shared case and assign it. In a separate browser with a dedicated staff account, open the case; unassigned cases should not appear. Remove the assignment or staff membership and verify the next server request refuses access. Removed staff cannot recover assignments by accepting a new invite.
+5. Check tenant isolation and revocation on the deployed staging database before enabling links or inviting real staff. Review hosting, privacy controls, operational logging, and the cloud case fields with the firm before storing real client information. GitHub Pages is for the public demo, not the recommended host for the authenticated firm portal.
+
+Validation: run `npm ci` and then `npm test` with Node.js 22 or later. The migration test uses a temporary PostgreSQL engine with simulated Supabase identities. For Chromium UI emulation with a mocked identity/API, run `python tests/staff-portal-browser.py` with Playwright and Chromium, setting `DOCKET_CHROMIUM` if needed. Neither test substitutes for staging OAuth and cross-browser access checks.
