@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>DocketHarbor Staff Workspace</title>
+<link rel="stylesheet" href="staff.css">
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script defer src="staff.js"></script></head><body>
+<header><a href="index.html">DocketHarbor</a><span>Staff Workspace</span><button id="logout" hidden>Sign out</button></header>
+<main><h1>Staff Workspace</h1><p class="notice">Pilot workspace: shared team and task coordination. Existing client folders, legal documents, timekeeping, invoices, and the encrypted vault remain local and are not shared here. Use fictional or non-confidential task details until the security review is complete.</p>
+<p id="status" role="status" aria-live="polite">Connecting…</p>
+<section id="auth" hidden><h2>Sign in or create an account</h2>
+<form id="authForm"><label>Email<input name="email" type="email" autocomplete="email" required></label><label>Password<input name="password" type="password" autocomplete="current-password" required minlength="6"></label><div class="actions"><button type="submit" value="login">Sign in</button><button type="submit" value="signup">Register</button></div></form>
+<div class="actions"><button id="google">Continue with Google</button><button id="github">Continue with GitHub</button><button id="resetPassword">Send password reset</button></div></section>
+<section id="recovery" hidden><h2>Choose a new password</h2><form id="recoveryForm"><label>New password<input name="password" type="password" minlength="12" autocomplete="new-password" required></label><button>Update password</button></form></section>
+<section id="account" hidden><p id="identity"></p><div class="actions"><label>Firm<select id="firms"></select></label><button id="refresh">Refresh workspace</button></div>
+<h2>Your invitations</h2><div id="invites"></div>
+<details><summary>Create a new firm</summary><form id="createFirm"><label>Firm name<input name="firm" required maxlength="120"></label><label>Your name<input name="name" required maxlength="120"></label><button>Create empty firm</button></form></details></section>
+<div id="workspace" hidden><section><h2 id="firmTitle">Firm</h2><p id="role"></p><h3>Staff directory</h3><div id="team"></div></section>
+<section id="management" hidden><h2>Manage staff logins</h2><p>Authorize a staff member’s verified email. Send them this page link separately; their own registration and email verification are required.</p><form id="inviteForm"><label>Staff email<input name="email" required type="email"></label><label>Role<select name="role"><option>Attorney</option><option>Paralegal</option><option>Billing &amp; Clerical</option></select></label><button>Authorize invitation</button></form><h3>Pending invitations</h3><div id="pending"></div></section>
+<section><h2>Shared assignments</h2><form id="taskForm"><label>Task<input name="title" maxlength="160" required></label><label>Non-confidential matter reference<input name="matter" maxlength="80"></label><label>Due date<input name="due" type="date"></label><label>Assign to<select id="assignee" name="assigned"><option value="">Unassigned</option></select></label><button>Add task</button></form><div id="tasks"></div></section>
+<section id="auditPanel" hidden><h2>Recent audit activity</h2><div id="audit"></div></section></div>
+</main></body></html>
