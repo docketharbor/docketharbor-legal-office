@@ -4,6 +4,10 @@ STILL WORKING OUT THE KINKS
 
 DocketHarbor is a free, local-first, all-in-one law office web application for billing, timekeeping, legal documentation, paralegal workflows, and AES-256-GCM encrypted client folders.
 
+## Cloud staff workspace (pilot)
+
+Open **Cloud Staff Workspace (Pilot)** from the main navigation to use Supabase-backed verified logins, firm invitations, staff revocation, and shared assignments. Follow [staff setup and acceptance checks](supabase/STAFF-SETUP.md) before deployment. This is not yet a shared client-files or billing system; the legacy browser-local workspace remains separate. Use fictional non-confidential records during pilot testing.
+
 ## Features
 
 - **Isolated Client Billing & Case Folders**: Each client matter has its own isolated workspace with tabs for **Legal Docs & Case Files**, **Paralegal & Clerical**, **Time & Expenses**, **Billing & Invoices**, and **Folder Security & Info**.
